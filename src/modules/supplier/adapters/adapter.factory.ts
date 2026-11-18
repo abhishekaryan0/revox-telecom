@@ -1,0 +1,17 @@
+import { ISupplierAdapter } from "./supplier.adapter.interface.js";
+import { EjoinEimsAdapter } from "./ejoin-eims.adapter.js";
+import { GenericHttpAdapter } from "./generic-http.adapter.js";
+
+const ejoinAdapter = new EjoinEimsAdapter();
+const genericAdapter = new GenericHttpAdapter();
+
+export function getSupplierAdapter(supplierCodeOrType?: string | null, metadata?: any): ISupplierAdapter {
+  const code = (supplierCodeOrType || "").toLowerCase();
+  const adapterType = metadata?.adapterType ? String(metadata.adapterType).toLowerCase() : "";
+
+  if (code.includes("ejoin") || code.includes("eims") || adapterType === "ejoin-eims") {
+    return ejoinAdapter;
+  }
+
+  return genericAdapter;
+}

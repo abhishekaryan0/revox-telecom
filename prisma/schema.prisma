@@ -21,6 +21,57 @@ enum UserStatus {
   INACTIVE
 }
 
+enum SupplierProtocol {
+  HTTP
+  SMPP
+}
+
+enum SupplierStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  MAINTENANCE
+}
+
+enum SupplierConnectionStatus {
+  CONNECTED
+  DEGRADED
+  DISCONNECTED
+  TESTING
+}
+
+enum AuthMethod {
+  API_KEY
+  BEARER
+  BASIC
+  SMPP_CREDENTIALS
+  QUERY_PARAM
+  CUSTOM
+}
+
+enum EndpointType {
+  SEND_SMS
+  GET_BALANCE
+  GET_REPORT
+  GET_SMS
+  DLR_CALLBACK
+  PING_HEALTH
+}
+
+enum HttpMethod {
+  GET
+  POST
+  PUT
+  DELETE
+}
+
+enum DlrMode {
+  POLL
+  PUSH
+  SMPP_DELIVER_SM
+  NONE
+}
+
 model User {
   id           String      @id @default(uuid())
   name         String
@@ -68,4 +119,265 @@ model AuditLog {
   @@index([userId])
   @@index([action])
   @@map("audit_logs")
+}
+
+// ==========================================
+// SUPPLIER MANAGEMENT MODELS
+// ==========================================
+
+model Supplier {
+  id                    String                   @id @default(uuid())
+  code                  String                   @unique
+  name                  String
+  companyName           String?                  @map("company_name")
+  country               String
+  supportedDestinations String[]                 @default([]) @map("supported_destinations")
+  protocol              SupplierProtocol         @default(HTTP)
+  apiBaseUrl            String?                  @map("api_base_url")
+  authMethod            AuthMethod               @default(API_KEY) @map("auth_method")
+  status                SupplierStatus           @default(ACTIVE)
+  connectionStatus      SupplierConnectionStatus @default(DISCONNECTED) @map("connection_status")
+  defaultCurrency       String                   @default("USD") @map("default_currency")
+  tpsLimit              Int                      @default(100) @map("tps_limit")
+  timeoutMs             Int                      @default(3500) @map("timeout_ms")
+  retryCount            Int                      @default(3) @map("retry_count")
+  dlrSupported          Boolean                  @default(true) @map("dlr_supported")
+  balanceMonitoring     Boolean                  @default(true) @map("balance_monitoring")
+  currentTps            Int                      @default(0) @map("current_tps")
+  latencyMs             Int                      @default(0) @map("latency_ms")
+  dailyTraffic          BigInt                   @default(0) @map("daily_traffic")
+  deliverySuccessRate   Float                    @default(100.0) @map("delivery_success_rate")
+  defaultSenderId       String?                  @default("REVOX") @map("default_sender_id")
+  notes                 String?
+  metadata              Json?
+  createdById           String?                  @map("created_by_id")
+  updatedById           String?                  @map("updated_by_id")
+  createdAt             DateTime                 @default(now()) @map("created_at")
+  updatedAt             DateTime                 @updatedAt @map("updated_at")
+
+  connections           SupplierConnection[]
+  credentials           SupplierCredentials[]
+  endpoints             SupplierApiEndpoint[]
+  routes                SupplierRoute[]
+  rates                 SupplierRate[]
+  balance               SupplierBalance?
+  transactions          SupplierTransaction[]
+  requestLogs           SupplierRequestLog[]
+  responseLogs          SupplierResponseLog[]
+  dlrConfiguration      SupplierDlrConfiguration?
+  healthLogs            SupplierHealthLog[]
+
+  @@index([status])
+  @@index([protocol])
+  @@index([country])
+  @@map("suppliers")
+}
+
+model SupplierConnection {
+  id             String                   @id @default(uuid())
+  supplierId     String                   @map("supplier_id")
+  supplier       Supplier                 @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  name           String
+  protocol       SupplierProtocol
+  host           String
+  port           Int
+  endpointPath   String?                  @map("endpoint_path")
+  status         SupplierConnectionStatus @default(DISCONNECTED)
+  bindType       String?                  @map("bind_type")
+  maxSessions    Int                      @default(1) @map("max_sessions")
+  activeSessions Int                      @default(0) @map("active_sessions")
+  latencyMs      Int                      @default(0) @map("latency_ms")
+  lastPingAt     DateTime?                @map("last_ping_at")
+  createdAt      DateTime                 @default(now()) @map("created_at")
+  updatedAt      DateTime                 @updatedAt @map("updated_at")
+
+  @@index([supplierId])
+  @@index([protocol])
+  @@map("supplier_connections")
+}
+
+model SupplierCredentials {
+  id                String     @id @default(uuid())
+  supplierId        String     @map("supplier_id")
+  supplier          Supplier   @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  authMethod        AuthMethod @map("auth_method")
+  username          String?
+  encryptedPassword String?    @map("encrypted_password")
+  encryptedApiKey   String?    @map("encrypted_api_key")
+  encryptedSecret   String?    @map("encrypted_secret")
+  token             String?
+  headerName        String?    @map("header_name")
+  keyId             String?    @map("key_id")
+  iv                String?
+  authTag           String?    @map("auth_tag")
+  isActive          Boolean    @default(true) @map("is_active")
+  expiresAt         DateTime?  @map("expires_at")
+  createdAt         DateTime   @default(now()) @map("created_at")
+  updatedAt         DateTime   @updatedAt @map("updated_at")
+
+  @@index([supplierId])
+  @@map("supplier_credentials")
+}
+
+model SupplierApiEndpoint {
+  id           String       @id @default(uuid())
+  supplierId   String       @map("supplier_id")
+  supplier     Supplier     @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  endpointType EndpointType @map("endpoint_type")
+  name         String
+  httpMethod   HttpMethod   @default(POST) @map("http_method")
+  path         String
+  fullUrl      String?      @map("full_url")
+  headers      Json?
+  queryParams  Json?        @map("query_params")
+  bodyTemplate Json?        @map("body_template")
+  timeoutMs    Int          @default(3500) @map("timeout_ms")
+  isActive     Boolean      @default(true) @map("is_active")
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+
+  @@unique([supplierId, endpointType])
+  @@index([supplierId])
+  @@map("supplier_api_endpoints")
+}
+
+model SupplierRoute {
+  id          String   @id @default(uuid())
+  supplierId  String   @map("supplier_id")
+  supplier    Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  routeName   String   @map("route_name")
+  routeCode   String   @map("route_code")
+  prefix      String
+  priority    Int      @default(1)
+  weight      Int      @default(100)
+  costPerSms  Decimal  @default(0.0100) @db.Decimal(10, 6) @map("cost_per_sms")
+  status      String   @default("Active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@index([supplierId])
+  @@index([prefix])
+  @@map("supplier_routes")
+}
+
+model SupplierRate {
+  id            String    @id @default(uuid())
+  supplierId    String    @map("supplier_id")
+  supplier      Supplier  @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  country       String
+  mcc           String?
+  mnc           String?
+  operator      String?
+  prefix        String
+  rate          Decimal   @db.Decimal(10, 6)
+  currency      String    @default("USD")
+  effectiveFrom DateTime  @default(now()) @map("effective_from")
+  effectiveTo   DateTime? @map("effective_to")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  @@index([supplierId])
+  @@index([prefix])
+  @@map("supplier_rates")
+}
+
+model SupplierBalance {
+  id                  String    @id @default(uuid())
+  supplierId          String    @unique @map("supplier_id")
+  supplier            Supplier  @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  balance             Decimal   @default(0.0) @db.Decimal(14, 4)
+  giftBalance         Decimal   @default(0.0) @db.Decimal(14, 4) @map("gift_balance")
+  currency            String    @default("USD")
+  lowBalanceThreshold Decimal?  @db.Decimal(14, 4) @map("low_balance_threshold")
+  lastCheckedAt       DateTime? @map("last_checked_at")
+  lastSyncStatus      String?   @map("last_sync_status")
+  lastSyncError       String?   @map("last_sync_error")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+
+  @@map("supplier_balances")
+}
+
+model SupplierTransaction {
+  id            String   @id @default(uuid())
+  supplierId    String   @map("supplier_id")
+  supplier      Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  type          String
+  amount        Decimal  @db.Decimal(14, 4)
+  currency      String   @default("USD")
+  balanceBefore Decimal  @db.Decimal(14, 4) @map("balance_before")
+  balanceAfter  Decimal  @db.Decimal(14, 4) @map("balance_after")
+  reference     String?
+  description   String?
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@index([supplierId])
+  @@map("supplier_transactions")
+}
+
+model SupplierRequestLog {
+  id             String               @id @default(uuid())
+  supplierId     String               @map("supplier_id")
+  supplier       Supplier             @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  endpoint       String
+  method         String
+  action         String
+  headers        Json?
+  requestPayload Json?                @map("request_payload")
+  ipAddress      String?              @map("ip_address")
+  createdAt      DateTime             @default(now()) @map("created_at")
+
+  responses      SupplierResponseLog[]
+
+  @@index([supplierId])
+  @@index([action])
+  @@map("supplier_request_logs")
+}
+
+model SupplierResponseLog {
+  id              String              @id @default(uuid())
+  supplierId      String              @map("supplier_id")
+  supplier        Supplier            @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  requestLogId    String?             @map("request_log_id")
+  requestLog      SupplierRequestLog? @relation(fields: [requestLogId], references: [id], onDelete: SetNull)
+  statusCode      Int                 @map("status_code")
+  responsePayload Json?               @map("response_payload")
+  latencyMs       Int                 @map("latency_ms")
+  isSuccess       Boolean             @map("is_success")
+  errorMessage    String?             @map("error_message")
+  createdAt       DateTime            @default(now()) @map("created_at")
+
+  @@index([supplierId])
+  @@index([isSuccess])
+  @@map("supplier_response_logs")
+}
+
+model SupplierDlrConfiguration {
+  id                  String   @id @default(uuid())
+  supplierId          String   @unique @map("supplier_id")
+  supplier            Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  mode                DlrMode  @default(PUSH)
+  callbackUrl         String?  @map("callback_url")
+  pollIntervalSeconds Int?     @map("poll_interval_seconds")
+  batchSize           Int      @default(50) @map("batch_size")
+  fieldMapping        Json?    @map("field_mapping")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  @@map("supplier_dlr_configurations")
+}
+
+model SupplierHealthLog {
+  id           String                   @id @default(uuid())
+  supplierId   String                   @map("supplier_id")
+  supplier     Supplier                 @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  status       SupplierConnectionStatus
+  latencyMs    Int                      @map("latency_ms")
+  httpStatus   Int?                     @map("http_status")
+  errorMessage String?                  @map("error_message")
+  checkedAt    DateTime                 @default(now()) @map("checked_at")
+
+  @@index([supplierId])
+  @@index([checkedAt])
+  @@map("supplier_health_logs")
 }
