@@ -13,38 +13,38 @@ export function setAuthCookies(
   refreshToken: string,
   remember = true,
 ) {
-  // 15 minutes for access token
-  res.cookie(ACCESS_COOKIE_NAME, accessToken, {
+  // In production across HTTPS domains (e.g. portal.revoxtelecom.com -> sms.revoxtelecom.com),
+  // sameSite must be 'none' and secure must be true for cross-origin fetch requests to transmit cookies.
+  const cookieOptions = {
     httpOnly: true,
     secure: isProd,
-    sameSite: "lax",
+    sameSite: (isProd ? "none" : "lax") as "none" | "lax",
     path: "/",
+  };
+
+  // 15 minutes for access token
+  res.cookie(ACCESS_COOKIE_NAME, accessToken, {
+    ...cookieOptions,
     maxAge: 15 * 60 * 1000,
   });
 
   // 7 days (or session if remember is false) for refresh token
   res.cookie(REFRESH_COOKIE_NAME, refreshToken, {
-    httpOnly: true,
-    secure: isProd,
-    sameSite: "lax",
-    path: "/",
+    ...cookieOptions,
     maxAge: remember ? 7 * 24 * 60 * 60 * 1000 : undefined,
   });
 }
 
 export function clearAuthCookies(res: Response) {
-  res.clearCookie(ACCESS_COOKIE_NAME, {
+  const cookieOptions = {
     httpOnly: true,
     secure: isProd,
-    sameSite: "lax",
+    sameSite: (isProd ? "none" : "lax") as "none" | "lax",
     path: "/",
-  });
-  res.clearCookie(REFRESH_COOKIE_NAME, {
-    httpOnly: true,
-    secure: isProd,
-    sameSite: "lax",
-    path: "/",
-  });
+  };
+
+  res.clearCookie(ACCESS_COOKIE_NAME, cookieOptions);
+  res.clearCookie(REFRESH_COOKIE_NAME, cookieOptions);
 }
 
 export class AuthController {
@@ -61,6 +61,8 @@ export class AuthController {
       res,
       {
         user: result.user,
+        accessToken: result.accessToken,
+        refreshToken: result.refreshToken,
       },
       "Sign-in successful",
       200,
@@ -98,6 +100,8 @@ export class AuthController {
       res,
       {
         user: result.user,
+        accessToken: result.accessToken,
+        refreshToken: result.refreshToken,
       },
       "Session refreshed",
       200,
