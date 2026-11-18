@@ -15,6 +15,22 @@ const pool = new pg.Pool({
 const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
 
+// Generate secure API Key ID and Secret for Customers
+function generateCustomerApiCredentialPair(environment = "live") {
+  const apiKeyId = `rev_${environment}_${crypto.randomBytes(12).toString("hex")}`;
+  const rawSecret = crypto.randomBytes(24).toString("base64url");
+  const apiSecret = `rev_sec_${rawSecret}`;
+  const secretHash = crypto.createHash("sha256").update(apiSecret.trim()).digest("hex");
+  const secretPrefix = apiSecret.slice(0, 14);
+
+  return {
+    apiKeyId,
+    apiSecret, // Returned ONLY ONCE upon creation
+    secretHash,
+    secretPrefix,
+  };
+}
+
 // Encrypt credentials at rest using AES-256-GCM
 function encryptCredential(plainText: string) {
   const secret = process.env.SUPPLIER_ENCRYPTION_KEY || "revox_supplier_aes256_secret_key_32bytes_long!";
@@ -337,12 +353,130 @@ async function main() {
     console.log(`- Cleaned ${deletedDummies.count} dummy/unauthorized supplier records.`);
   }
 
-  // 6. Record Audit Log
+  // 6. Seed Exactly ONE Genuine Customer: Aryan
+  const aryanCode = "CUST-ARYAN-01";
+  let aryanCustomer = await prisma.customer.findUnique({ where: { customerCode: aryanCode } });
+
+  if (!aryanCustomer) {
+    const credPair = generateCustomerApiCredentialPair("live");
+    aryanCustomer = await prisma.customer.create({
+      data: {
+        customerCode: aryanCode,
+        displayName: "Aryan",
+        companyName: "Aryan",
+        country: "International",
+        billingCurrency: "USD",
+        connectionType: "HTTP",
+        accountStatus: "ACTIVE",
+        creditLimit: 0,
+        maximumTPS: 50,
+        notes: "Wholesale SMS Gateway customer Aryan. Provisioned with HTTP API credentials.",
+        createdById: admin.id,
+        apiConfiguration: {
+          create: {
+            apiStatus: "ACTIVE",
+            apiVersion: "v1",
+            allowedPermissions: ["SEND_SMS", "QUERY_STATUS", "QUERY_BALANCE", "QUERY_PROFILE"],
+            maximumTps: 50,
+            rateLimitPerMinute: 1200,
+            dailyTrafficLimit: BigInt(0),
+            ipWhitelistEnabled: false,
+          },
+        },
+        wallet: {
+          create: {
+            balance: 0.0,
+            currency: "USD",
+            reservedBalance: 0.0,
+          },
+        },
+        apiCredentials: {
+          create: {
+            name: "Primary HTTP API Key",
+            apiKeyId: credPair.apiKeyId,
+            secretHash: credPair.secretHash,
+            secretPrefix: credPair.secretPrefix,
+            status: "ACTIVE",
+          },
+        },
+      },
+    });
+    console.log(`- Seeded initial customer: ${aryanCustomer.displayName} (${aryanCustomer.customerCode})`);
+    console.log(`\n=================================================================`);
+    console.log(`[ONE-TIME DISPLAY] CUSTOMER API CREDENTIALS GENERATED FOR: Aryan`);
+    console.log(`Customer Code: ${aryanCustomer.customerCode}`);
+    console.log(`API Key ID:    ${credPair.apiKeyId}`);
+    console.log(`API Secret:    ${credPair.apiSecret}`);
+    console.log(`Authorization: Bearer ${credPair.apiSecret}`);
+    console.log(`(Store this secret securely. It is hashed in PostgreSQL and cannot be retrieved again)`);
+    console.log(`=================================================================\n`);
+  } else {
+    console.log(`- Customer ${aryanCustomer.displayName} (${aryanCustomer.customerCode}) already exists.`);
+  }
+
+  // Ensure NO other dummy/sample customers exist
+  const deletedDummyCustomers = await prisma.customer.deleteMany({
+    where: {
+      customerCode: {
+        not: aryanCode,
+      },
+    },
+  });
+  if (deletedDummyCustomers.count > 0) {
+    console.log(`- Removed ${deletedDummyCustomers.count} unauthorized/dummy customer records.`);
+  }
+
+  // 7. Seed Exactly ONE Test Sender ID: REVOXTEST (Section 10 Compliance)
+  if (process.env.NODE_ENV !== "production") {
+    const existingTestSender = await prisma.senderId.findFirst({
+      where: { senderId: "REVOXTEST" },
+    });
+
+    if (!existingTestSender) {
+      await prisma.senderId.create({
+        data: {
+          senderId: "REVOXTEST",
+          displayName: "RevoxTelecom Test Sender",
+          description: "Test-only sender identity for validating the Sender ID Management module.",
+          senderType: "ALPHANUMERIC",
+          messageCategory: "OTP",
+          approvalStatus: "TEST_ONLY",
+          operationalStatus: "INACTIVE",
+          isTest: true,
+          isProductionEligible: false,
+          countryCode: null,
+          registrationReference: null,
+          approvalDate: null,
+          expiryDate: null,
+          internalNotes: "System test seed. Strictly non-production.",
+          createdBy: admin.id,
+        },
+      });
+      console.log("- Seeded exactly one test-only sender ID: REVOXTEST (TEST_ONLY, INACTIVE).");
+    } else {
+      await prisma.senderId.update({
+        where: { id: existingTestSender.id },
+        data: {
+          displayName: "RevoxTelecom Test Sender",
+          description: "Test-only sender identity for validating the Sender ID Management module.",
+          senderType: "ALPHANUMERIC",
+          messageCategory: "OTP",
+          approvalStatus: "TEST_ONLY",
+          operationalStatus: "INACTIVE",
+          isTest: true,
+          isProductionEligible: false,
+        },
+      });
+      console.log("- Verified test sender ID REVOXTEST already exists (idempotently preserved).");
+    }
+  }
+
+  // 8. Record Audit Log
   await prisma.auditLog.create({
     data: {
       userId: admin.id,
-      action: "SEED_SUPPLIERS",
-      details: "Seeded documented suppliers: EJOIN EIMS Gateway and BulkSMSBD Gateway strictly per user specifications",
+      action: "SEED_DATABASE",
+      details: "Seeded initial suppliers (EJOIN, BulkSMSBD), genuine customer Aryan, and REVOXTEST",
       ipAddress: "127.0.0.1",
     },
   });

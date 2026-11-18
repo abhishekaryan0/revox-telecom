@@ -61,4 +61,9 @@ export const supplierController = {
     const result = await supplierService.getLogs(req.params.id, limit);
     sendSuccess(res, result);
   },
+
+  async listAllRates(_req: Request, res: Response) {
+    const result = await supplierService.listAllRates();
+    sendSuccess(res, result, "All supplier buy rates retrieved successfully");
+  },
 };

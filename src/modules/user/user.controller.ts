@@ -27,4 +27,14 @@ export const userController = {
     await userService.remove(req.params.id);
     res.status(204).send();
   },
+
+  async listSessions(_req: Request, res: Response) {
+    const sessions = await userService.listSessions();
+    sendSuccess(res, sessions, "User sessions retrieved successfully");
+  },
+
+  async revokeSession(req: Request<IdParams>, res: Response) {
+    const result = await userService.revokeSession(req.params.id);
+    sendSuccess(res, result, "User session terminated successfully");
+  },
 };

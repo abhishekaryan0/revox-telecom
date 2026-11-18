@@ -18,6 +18,9 @@ router.use(authenticate);
 // 1. List suppliers (search, filter, pagination, stats)
 router.get("/", validate({ query: listSuppliersQuerySchema }), supplierController.list);
 
+// Supplier Buy Rates
+router.get("/all-rates", supplierController.listAllRates);
+
 // 2. Get supplier by ID or Code
 router.get("/:id", validate({ params: supplierIdParamSchema }), supplierController.getById);
 

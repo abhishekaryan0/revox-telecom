@@ -10,11 +10,17 @@ import { errorHandler } from "./middlewares/error-handler.js";
 
 export const app = express();
 
+// Enable JSON serialization of BigInt values
+(BigInt.prototype as any).toJSON = function () {
+  return Number(this);
+};
+
 app.disable("x-powered-by");
 
 app.use(
   helmet({
     crossOriginResourcePolicy: { policy: "cross-origin" },
+    contentSecurityPolicy: false,
   }),
 );
 
@@ -32,7 +38,7 @@ app.use(
     },
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With", "X-API-Key"],
   }),
 );
 
@@ -43,6 +49,10 @@ app.use(morgan(isProd ? "combined" : "dev"));
 
 app.get("/", (_req, res) => {
   res.json({ name: "Revox Telecom API", version: "1.0.0", status: "operational" });
+});
+
+app.get("/api-docs", (_req, res) => {
+  res.redirect("/api/v1/docs");
 });
 
 app.use("/api/v1", routes);

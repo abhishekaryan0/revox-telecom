@@ -293,12 +293,24 @@ export const supplierService = {
             isActive: true,
           },
         },
+        routes: {
+          create: {
+            routeName: `${data.name} Default Route`,
+            routeCode: `RT-${code}`,
+            prefix: "*",
+            priority: 1,
+            weight: 100,
+            costPerSms: data.costPerSms || 0.01,
+            status: "Active",
+          },
+        },
       },
       include: {
         balance: true,
         credentials: true,
         endpoints: true,
         connections: true,
+        routes: true,
         dlrConfiguration: true,
       },
     });
@@ -383,6 +395,32 @@ export const supplierService = {
       });
     }
 
+    // Update cost per SMS route if provided
+    if (data.costPerSms !== undefined) {
+      const existingRoute = await prisma.supplierRoute.findFirst({
+        where: { supplierId: supplier.id },
+      });
+      if (existingRoute) {
+        await prisma.supplierRoute.update({
+          where: { id: existingRoute.id },
+          data: { costPerSms: data.costPerSms },
+        });
+      } else {
+        await prisma.supplierRoute.create({
+          data: {
+            supplierId: supplier.id,
+            routeName: `${supplier.name} Default Route`,
+            routeCode: `RT-${supplier.code}`,
+            prefix: "*",
+            priority: 1,
+            weight: 100,
+            costPerSms: data.costPerSms,
+            status: "Active",
+          },
+        });
+      }
+    }
+
     const updated = await prisma.supplier.update({
       where: { id: supplier.id },
       data: {
@@ -411,6 +449,7 @@ export const supplierService = {
         credentials: { where: { isActive: true } },
         endpoints: true,
         connections: true,
+        routes: true,
         dlrConfiguration: true,
       },
     });
@@ -703,5 +742,86 @@ export const supplierService = {
       requestLogs,
       healthLogs,
     };
+  },
+
+  /**
+   * List all configured supplier buy rates / route costs across all upstream carriers
+   */
+  async listAllRates() {
+    const [supplierRates, supplierRoutes] = await Promise.all([
+      prisma.supplierRate.findMany({
+        include: {
+          supplier: {
+            select: {
+              id: true,
+              code: true,
+              name: true,
+              country: true,
+              defaultCurrency: true,
+              protocol: true,
+            },
+          },
+        },
+        orderBy: { updatedAt: "desc" },
+      }),
+      prisma.supplierRoute.findMany({
+        include: {
+          supplier: {
+            select: {
+              id: true,
+              code: true,
+              name: true,
+              country: true,
+              defaultCurrency: true,
+              protocol: true,
+            },
+          },
+        },
+        orderBy: { updatedAt: "desc" },
+      }),
+    ]);
+
+    const items: any[] = [];
+
+    for (const r of supplierRates) {
+      items.push({
+        id: r.id,
+        supplierId: r.supplierId,
+        supplierName: r.supplier.name,
+        supplierCode: r.supplier.code,
+        country: r.country,
+        operator: r.operator || "All Networks",
+        prefix: r.prefix,
+        costPerSms: Number(r.rate),
+        currency: r.currency || r.supplier.defaultCurrency || "USD",
+        trafficType: "Wholesale Direct",
+        effectiveFrom: r.effectiveFrom,
+        updatedAt: r.updatedAt,
+      });
+    }
+
+    for (const rt of supplierRoutes) {
+      const alreadyAdded = items.some(
+        (i) => i.supplierId === rt.supplierId && i.prefix === rt.prefix
+      );
+      if (!alreadyAdded) {
+        items.push({
+          id: rt.id,
+          supplierId: rt.supplierId,
+          supplierName: rt.supplier.name,
+          supplierCode: rt.supplier.code,
+          country: rt.supplier.country,
+          operator: rt.routeName || "Standard Route",
+          prefix: rt.prefix,
+          costPerSms: Number(rt.costPerSms),
+          currency: rt.supplier.defaultCurrency || "USD",
+          trafficType: "Direct Transit",
+          effectiveFrom: rt.createdAt,
+          updatedAt: rt.updatedAt,
+        });
+      }
+    }
+
+    return items;
   },
 };

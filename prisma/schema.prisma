@@ -166,6 +166,11 @@ model Supplier {
   responseLogs          SupplierResponseLog[]
   dlrConfiguration      SupplierDlrConfiguration?
   healthLogs            SupplierHealthLog[]
+  senderIdCompatibilities SenderIdSupplierCompatibility[]
+  senderIdUsages          SenderIdUsage[]
+  routeGroupMembers       RouteGroupMember[]
+  routingRules            RoutingRule[]
+  supplierAttempts        SupplierAttempt[]
 
   @@index([status])
   @@index([protocol])
@@ -380,4 +385,1172 @@ model SupplierHealthLog {
   @@index([supplierId])
   @@index([checkedAt])
   @@map("supplier_health_logs")
+}
+
+
+// ==========================================
+// CUSTOMER MANAGEMENT & HTTP API PROVISIONING
+// ==========================================
+
+enum CustomerConnectionType {
+  HTTP
+  SMPP
+  BOTH
+}
+
+enum CustomerAccountStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum CustomerCredentialStatus {
+  ACTIVE
+  REVOKED
+  EXPIRED
+}
+
+enum MessageStatus {
+  ACCEPTED
+  SUBMITTED
+  DELIVERED
+  FAILED
+  UNDELIVERED
+  REJECTED
+}
+
+enum WalletTransactionType {
+  DEPOSIT
+  SMS_DEDUCTION
+  REFUND
+  CREDIT_ADJUSTMENT
+}
+
+model Customer {
+  id                     String                     @id @default(uuid())
+  customerCode           String                     @unique @map("customer_code")
+  companyName            String?                    @map("company_name")
+  displayName            String                     @map("display_name")
+  contactPerson          String?                    @map("contact_person")
+  email                  String?
+  phone                  String?
+  country                String                     @default("International")
+  billingCurrency        String                     @default("USD") @map("billing_currency")
+  connectionType         CustomerConnectionType     @default(HTTP) @map("connection_type")
+  accountStatus          CustomerAccountStatus      @default(ACTIVE) @map("account_status")
+  creditLimit            Decimal                    @default(0.0) @db.Decimal(14, 4) @map("credit_limit")
+  maximumTPS             Int                        @default(50) @map("maximum_tps")
+  notes                  String?
+  metadata               Json?
+  createdById            String?                    @map("created_by_id")
+  updatedById            String?                    @map("updated_by_id")
+  createdAt              DateTime                   @default(now()) @map("created_at")
+  updatedAt              DateTime                   @updatedAt @map("updated_at")
+
+  contacts               CustomerContact[]
+  apiCredentials         CustomerApiCredential[]
+  apiConfiguration       CustomerApiConfiguration?
+  allowedIps             CustomerAllowedIp[]
+  routePermissions       CustomerRoutePermission[]
+  destinationPermissions CustomerDestinationPermission[]
+  rates                  CustomerRate[]
+  wallet                 CustomerWallet?
+  walletTransactions     CustomerWalletTransaction[]
+  webhooks               CustomerWebhook[]
+  requestLogs            CustomerApiRequestLog[]
+  auditLogs              CustomerAuditLog[]
+  messages               CustomerMessage[]
+  smppAccounts           CustomerSmppAccount[]
+  ipWhitelists           CustomerIpWhitelist[]
+  ipSecurityPolicy       CustomerIpSecurityPolicy?
+  ipAccessLogs           CustomerIpAccessLog[]
+  ipAuditLogs            CustomerIpAuditLog[]
+  invoices               CustomerInvoice[]
+  senderIdAssignments   SenderIdCustomerAssignment[]
+  senderIdGroups         SenderIdGroup[]
+  senderIdPolicies       SenderIdSelectionPolicy[]
+  senderIdUsages         SenderIdUsage[]
+
+  @@index([customerCode])
+  @@index([accountStatus])
+  @@index([connectionType])
+  @@map("customers")
+}
+
+model CustomerContact {
+  id          String   @id @default(uuid())
+  customerId  String   @map("customer_id")
+  customer    Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  name        String
+  email       String?
+  phone       String?
+  role        String?
+  isPrimary   Boolean  @default(false) @map("is_primary")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@index([customerId])
+  @@map("customer_contacts")
+}
+
+model CustomerApiCredential {
+  id           String                   @id @default(uuid())
+  customerId   String                   @map("customer_id")
+  customer     Customer                 @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  name         String                   @default("Primary HTTP API Key")
+  apiKeyId     String                   @unique @map("api_key_id")
+  secretHash   String                   @map("secret_hash")
+  secretPrefix String                   @map("secret_prefix")
+  status       CustomerCredentialStatus @default(ACTIVE)
+  expiresAt    DateTime?                @map("expires_at")
+  lastUsedAt   DateTime?                @map("last_used_at")
+  revokedAt    DateTime?                @map("revoked_at")
+  createdAt    DateTime                 @default(now()) @map("created_at")
+  updatedAt    DateTime                 @updatedAt @map("updated_at")
+
+  @@index([customerId])
+  @@index([apiKeyId])
+  @@index([status])
+  @@map("customer_api_credentials")
+}
+
+model CustomerApiConfiguration {
+  id                       String   @id @default(uuid())
+  customerId               String   @unique @map("customer_id")
+  customer                 Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  apiStatus                String   @default("ACTIVE") @map("api_status")
+  apiVersion               String   @default("v1") @map("api_version")
+  allowedPermissions       String[] @default(["SEND_SMS", "QUERY_STATUS", "QUERY_BALANCE", "QUERY_PROFILE"]) @map("allowed_permissions")
+  maximumTps               Int      @default(50) @map("maximum_tps")
+  rateLimitPerMinute       Int      @default(1200) @map("rate_limit_per_minute")
+  dailyTrafficLimit        BigInt   @default(0) @map("daily_traffic_limit")
+  ipWhitelistEnabled       Boolean  @default(false) @map("ip_whitelist_enabled")
+  webhookUrl               String?  @map("webhook_url")
+  webhookSecret            String?  @map("webhook_secret")
+  webhookSigningAlgorithm  String   @default("sha256") @map("webhook_signing_algorithm")
+  createdAt                DateTime @default(now()) @map("created_at")
+  updatedAt                DateTime @updatedAt @map("updated_at")
+
+  @@map("customer_api_configurations")
+}
+
+model CustomerAllowedIp {
+  id          String   @id @default(uuid())
+  customerId  String   @map("customer_id")
+  customer    Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  ipAddress   String   @map("ip_address")
+  description String?
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@unique([customerId, ipAddress])
+  @@index([customerId])
+  @@map("customer_allowed_ips")
+}
+
+model CustomerRoutePermission {
+  id          String   @id @default(uuid())
+  customerId  String   @map("customer_id")
+  customer    Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  routeName   String   @map("route_name")
+  routePrefix String   @map("route_prefix")
+  isAllowed   Boolean  @default(true) @map("is_allowed")
+  priority    Int      @default(1)
+  supplierId  String?  @map("supplier_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@index([customerId])
+  @@map("customer_route_permissions")
+}
+
+model CustomerDestinationPermission {
+  id         String   @id @default(uuid())
+  customerId String   @map("customer_id")
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  country    String
+  prefix     String
+  isAllowed  Boolean  @default(true) @map("is_allowed")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@unique([customerId, prefix])
+  @@index([customerId])
+  @@map("customer_destination_permissions")
+}
+
+model CustomerRate {
+  id            String    @id @default(uuid())
+  customerId    String    @map("customer_id")
+  customer      Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  country       String
+  prefix        String
+  rate          Decimal   @db.Decimal(10, 6)
+  currency      String    @default("USD")
+  effectiveFrom DateTime  @default(now()) @map("effective_from")
+  effectiveTo   DateTime? @map("effective_to")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  @@unique([customerId, prefix])
+  @@index([customerId])
+  @@map("customer_rates")
+}
+
+model CustomerWallet {
+  id              String   @id @default(uuid())
+  customerId      String   @unique @map("customer_id")
+  customer        Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  balance         Decimal  @default(0.0) @db.Decimal(14, 4)
+  currency        String   @default("USD")
+  reservedBalance Decimal  @default(0.0) @db.Decimal(14, 4) @map("reserved_balance")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  transactions    CustomerWalletTransaction[]
+
+  @@map("customer_wallets")
+}
+
+model CustomerWalletTransaction {
+  id            String                @id @default(uuid())
+  customerId    String                @map("customer_id")
+  customer      Customer              @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  walletId      String                @map("wallet_id")
+  wallet        CustomerWallet        @relation(fields: [walletId], references: [id], onDelete: Cascade)
+  type          WalletTransactionType
+  amount        Decimal               @db.Decimal(14, 4)
+  currency      String                @default("USD")
+  balanceBefore Decimal               @db.Decimal(14, 4) @map("balance_before")
+  balanceAfter  Decimal               @db.Decimal(14, 4) @map("balance_after")
+  referenceId   String?               @map("reference_id")
+  description   String
+  createdAt     DateTime              @default(now()) @map("created_at")
+
+  @@index([customerId])
+  @@index([walletId])
+  @@map("customer_wallet_transactions")
+}
+
+model CustomerWebhook {
+  id             String    @id @default(uuid())
+  customerId     String    @map("customer_id")
+  customer       Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  url            String
+  secret         String?
+  eventTypes     String[]  @default(["SMS_DELIVERED", "SMS_FAILED", "SMS_UNDELIVERED"]) @map("event_types")
+  isActive       Boolean   @default(true) @map("is_active")
+  failureCount   Int       @default(0) @map("failure_count")
+  lastSuccessAt  DateTime? @map("last_success_at")
+  lastFailureAt  DateTime? @map("last_failure_at")
+  lastStatusCode Int?      @map("last_status_code")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  @@index([customerId])
+  @@map("customer_webhooks")
+}
+
+model CustomerApiRequestLog {
+  id             String   @id @default(uuid())
+  customerId     String   @map("customer_id")
+  customer       Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  credentialId   String?  @map("credential_id")
+  endpoint       String
+  method         String
+  statusCode     Int      @map("status_code")
+  ipAddress      String   @map("ip_address")
+  latencyMs      Int      @map("latency_ms")
+  messageId      String?  @map("message_id")
+  payloadSummary Json?    @map("payload_summary")
+  errorMessage   String?  @map("error_message")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@index([customerId])
+  @@index([endpoint])
+  @@index([createdAt])
+  @@map("customer_api_request_logs")
+}
+
+model CustomerAuditLog {
+  id          String   @id @default(uuid())
+  customerId  String   @map("customer_id")
+  customer    Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  action      String
+  performedBy String   @map("performed_by")
+  details     String
+  ipAddress   String?  @map("ip_address")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([customerId])
+  @@index([action])
+  @@map("customer_audit_logs")
+}
+
+model CustomerMessage {
+  id                 String        @id @default(uuid())
+  customerId         String        @map("customer_id")
+  customer           Customer      @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  messageId          String        @unique @map("message_id")
+  recipient          String
+  senderId           String        @map("sender_id")
+  originalSenderId   String?       @map("original_sender_id")
+  selectedSenderId   String?       @map("selected_sender_id")
+  senderIdRecordId   String?       @map("sender_id_record_id")
+  content            String
+  smsCount           Int           @default(1) @map("sms_count")
+  encoding           String        @default("GSM")
+  status             MessageStatus @default(ACCEPTED)
+  rate               Decimal       @default(0.0) @db.Decimal(10, 6)
+  cost               Decimal       @default(0.0) @db.Decimal(10, 6)
+  supplierId         String?       @map("supplier_id")
+  supplierMessageId  String?       @map("supplier_message_id")
+  supplierStatus     String?       @map("supplier_status")
+  dlrStatus          String?       @map("dlr_status")
+  dlrTimestamp       DateTime?     @map("dlr_timestamp")
+  dlrPayload         Json?         @map("dlr_payload")
+  webhookSent        Boolean       @default(false) @map("webhook_sent")
+  webhookStatusCode  Int?          @map("webhook_status_code")
+  routeId            String?       @map("route_id")
+  route              RoutingRule?  @relation(fields: [routeId], references: [id], onDelete: SetNull)
+  routeGroupId       String?       @map("route_group_id")
+  mcc                String?
+  mnc                String?
+  operatorName       String?       @map("operator_name")
+  countryIso         String?       @map("country_iso")
+  attempts           SupplierAttempt[]
+  createdAt          DateTime      @default(now()) @map("created_at")
+  updatedAt          DateTime      @updatedAt @map("updated_at")
+
+  @@index([customerId])
+  @@index([messageId])
+  @@index([recipient])
+  @@index([status])
+  @@index([createdAt])
+  @@index([routeId])
+  @@map("customer_messages")
+}
+
+// ==========================================
+// CUSTOMER SMPP ACCOUNT MANAGEMENT
+// ==========================================
+
+enum SmppAccountStatus {
+  PENDING
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+model CustomerSmppAccount {
+  id                     String                              @id @default(uuid())
+  customerId             String                              @map("customer_id")
+  customer               Customer                            @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  accountName            String                              @map("account_name")
+  accountCode            String                              @unique @map("account_code")
+  systemId               String                              @unique @map("system_id")
+  passwordHash           String                              @map("password_hash")
+  passwordPrefix         String?                             @map("password_prefix")
+  bindTransmitterEnabled Boolean                             @default(true) @map("bind_transmitter_enabled")
+  bindReceiverEnabled    Boolean                             @default(true) @map("bind_receiver_enabled")
+  bindTransceiverEnabled Boolean                             @default(true) @map("bind_transceiver_enabled")
+  smppVersion            String                              @default("3.4") @map("smpp_version")
+  systemType             String?                             @map("system_type")
+  addressTon             Int?                                @default(0) @map("address_ton")
+  addressNpi             Int?                                @default(0) @map("address_npi")
+  addressRange           String?                             @map("address_range")
+  maxSessions            Int                                 @default(1) @map("max_sessions")
+  tpsLimit               Int                                 @default(50) @map("tps_limit")
+  dailyMessageLimit      BigInt?                             @map("daily_message_limit")
+  accountStatus          SmppAccountStatus                   @default(ACTIVE) @map("account_status")
+  ipWhitelistEnabled     Boolean                             @default(false) @map("ip_whitelist_enabled")
+  moEnabled              Boolean                             @default(false) @map("mo_enabled")
+  mtEnabled              Boolean                             @default(true) @map("mt_enabled")
+  dlrEnabled             Boolean                             @default(true) @map("dlr_enabled")
+  routeGroupId           String?                             @map("route_group_id")
+  rateProfileId          String?                             @map("rate_profile_id")
+  lastConnectedAt        DateTime?                           @map("last_connected_at")
+  expiresAt              DateTime?                           @map("expires_at")
+  notes                  String?
+  createdAt              DateTime                            @default(now()) @map("created_at")
+  updatedAt              DateTime                            @updatedAt @map("updated_at")
+  deletedAt              DateTime?                           @map("deleted_at")
+
+  allowedIps             CustomerSmppAllowedIp[]
+  senderIds              CustomerSmppSenderId[]
+  destinationPermissions CustomerSmppDestinationPermission[]
+  sessions               CustomerSmppSession[]
+  auditLogs              CustomerSmppAuditLog[]
+  usage                  CustomerSmppUsage[]
+
+  @@index([customerId])
+  @@index([systemId])
+  @@index([accountCode])
+  @@index([accountStatus])
+  @@map("customer_smpp_accounts")
+}
+
+model CustomerSmppAllowedIp {
+  id            String              @id @default(uuid())
+  smppAccountId String              @map("smpp_account_id")
+  smppAccount   CustomerSmppAccount @relation(fields: [smppAccountId], references: [id], onDelete: Cascade)
+  ipAddress     String              @map("ip_address")
+  description   String?
+  createdAt     DateTime            @default(now()) @map("created_at")
+
+  @@unique([smppAccountId, ipAddress])
+  @@index([smppAccountId])
+  @@map("customer_smpp_allowed_ips")
+}
+
+model CustomerSmppSenderId {
+  id            String              @id @default(uuid())
+  smppAccountId String              @map("smpp_account_id")
+  smppAccount   CustomerSmppAccount @relation(fields: [smppAccountId], references: [id], onDelete: Cascade)
+  senderId      String              @map("sender_id")
+  status        String              @default("APPROVED")
+  createdAt     DateTime            @default(now()) @map("created_at")
+
+  @@unique([smppAccountId, senderId])
+  @@index([smppAccountId])
+  @@map("customer_smpp_sender_ids")
+}
+
+model CustomerSmppDestinationPermission {
+  id            String              @id @default(uuid())
+  smppAccountId String              @map("smpp_account_id")
+  smppAccount   CustomerSmppAccount @relation(fields: [smppAccountId], references: [id], onDelete: Cascade)
+  countryCode   String              @map("country_code")
+  prefix        String?
+  enabled       Boolean             @default(true)
+  createdAt     DateTime            @default(now()) @map("created_at")
+
+  @@unique([smppAccountId, countryCode])
+  @@index([smppAccountId])
+  @@map("customer_smpp_destination_permissions")
+}
+
+model CustomerSmppSession {
+  id                String              @id @default(uuid())
+  smppAccountId     String              @map("smpp_account_id")
+  smppAccount       CustomerSmppAccount @relation(fields: [smppAccountId], references: [id], onDelete: Cascade)
+  sessionIdentifier String              @unique @map("session_identifier")
+  remoteIp          String              @map("remote_ip")
+  bindType          String              @map("bind_type")
+  connectedAt       DateTime            @default(now()) @map("connected_at")
+  disconnectedAt    DateTime?           @map("disconnected_at")
+  sessionStatus     String              @default("DISCONNECTED") @map("session_status")
+  disconnectReason  String?             @map("disconnect_reason")
+
+  @@index([smppAccountId])
+  @@index([sessionIdentifier])
+  @@map("customer_smpp_sessions")
+}
+
+model CustomerSmppAuditLog {
+  id             String              @id @default(uuid())
+  smppAccountId  String              @map("smpp_account_id")
+  smppAccount    CustomerSmppAccount @relation(fields: [smppAccountId], references: [id], onDelete: Cascade)
+  performedBy    String              @map("performed_by")
+  action         String
+  previousValues Json?               @map("previous_values")
+  newValues      Json?               @map("new_values")
+  createdAt      DateTime            @default(now()) @map("created_at")
+
+  @@index([smppAccountId])
+  @@index([action])
+  @@map("customer_smpp_audit_logs")
+}
+
+model CustomerSmppUsage {
+  id             String              @id @default(uuid())
+  smppAccountId  String              @map("smpp_account_id")
+  smppAccount    CustomerSmppAccount @relation(fields: [smppAccountId], references: [id], onDelete: Cascade)
+  totalSubmitted Int                 @default(0) @map("total_submitted")
+  totalAccepted  Int                 @default(0) @map("total_accepted")
+  totalRejected  Int                 @default(0) @map("total_rejected")
+  totalDelivered Int                 @default(0) @map("total_delivered")
+  totalFailed    Int                 @default(0) @map("total_failed")
+  usageDate      DateTime            @default(now()) @map("usage_date")
+  createdAt      DateTime            @default(now()) @map("created_at")
+  updatedAt      DateTime            @updatedAt @map("updated_at")
+
+  @@unique([smppAccountId, usageDate])
+  @@index([smppAccountId])
+  @@map("customer_smpp_usages")
+}
+
+enum IpVersion {
+  IPV4
+  IPV6
+}
+
+enum IpTargetProtocol {
+  HTTP_API
+  SMPP
+  BOTH
+}
+
+enum IpWhitelistStatus {
+  ACTIVE
+  DISABLED
+  EXPIRED
+}
+
+enum IpAccessDecision {
+  ALLOWED
+  BLOCKED
+}
+
+model CustomerIpWhitelist {
+  id             String            @id @default(uuid())
+  customerId     String            @map("customer_id")
+  customer       Customer          @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  ipAddress      String            @map("ip_address")
+  ipVersion      IpVersion         @default(IPV4) @map("ip_version")
+  targetProtocol IpTargetProtocol  @default(BOTH) @map("target_protocol")
+  description    String?
+  status         IpWhitelistStatus @default(ACTIVE)
+  expiresAt      DateTime?         @map("expires_at")
+  createdBy      String?           @map("created_by")
+  updatedBy      String?           @map("updated_by")
+  createdAt      DateTime          @default(now()) @map("created_at")
+  updatedAt      DateTime          @updatedAt @map("updated_at")
+  deletedAt      DateTime?         @map("deleted_at")
+
+  accessLogs     CustomerIpAccessLog[]
+  auditLogs      CustomerIpAuditLog[]
+
+  @@index([customerId])
+  @@index([ipAddress])
+  @@index([status])
+  @@index([targetProtocol])
+  @@map("customer_ip_whitelists")
+}
+
+model CustomerIpSecurityPolicy {
+  id                      String   @id @default(uuid())
+  customerId              String   @unique @map("customer_id")
+  customer                Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  smppWhitelistEnabled    Boolean  @default(false) @map("smpp_whitelist_enabled")
+  httpApiWhitelistEnabled Boolean  @default(false) @map("http_api_whitelist_enabled")
+  defaultAction           String   @default("DENY") @map("default_action")
+  createdAt               DateTime @default(now()) @map("created_at")
+  updatedAt               DateTime @updatedAt @map("updated_at")
+
+  @@map("customer_ip_security_policies")
+}
+
+model CustomerIpAccessLog {
+  id                String               @id @default(uuid())
+  customerId        String?              @map("customer_id")
+  customer          Customer?            @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  whitelistEntryId  String?              @map("whitelist_entry_id")
+  whitelistEntry    CustomerIpWhitelist? @relation(fields: [whitelistEntryId], references: [id], onDelete: SetNull)
+  sourceIp          String               @map("source_ip")
+  targetProtocol    IpTargetProtocol     @map("target_protocol")
+  requestPath       String?              @map("request_path")
+  requestedSystemId String?              @map("requested_system_id")
+  accessDecision    IpAccessDecision     @map("access_decision")
+  reason            String
+  createdAt         DateTime             @default(now()) @map("created_at")
+
+  @@index([customerId])
+  @@index([sourceIp])
+  @@index([targetProtocol])
+  @@index([accessDecision])
+  @@index([createdAt])
+  @@map("customer_ip_access_logs")
+}
+
+model CustomerIpAuditLog {
+  id               String               @id @default(uuid())
+  customerId       String?              @map("customer_id")
+  customer         Customer?            @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  whitelistEntryId String?              @map("whitelist_entry_id")
+  whitelistEntry   CustomerIpWhitelist? @relation(fields: [whitelistEntryId], references: [id], onDelete: SetNull)
+  performedBy      String?              @map("performed_by")
+  action           String
+  previousValues   Json?                @map("previous_values")
+  newValues        Json?                @map("new_values")
+  createdAt        DateTime             @default(now()) @map("created_at")
+
+  @@index([customerId])
+  @@index([whitelistEntryId])
+  @@index([createdAt])
+  @@map("customer_ip_audit_logs")
+}
+
+enum InvoiceStatus {
+  DRAFT
+  ISSUED
+  PAID
+  PARTIALLY_PAID
+  OVERDUE
+  VOID
+}
+
+enum InvoiceType {
+  TRAFFIC_SETTLEMENT
+  PREPAID_TOPUP
+  POSTPAID_STATEMENT
+  ADJUSTMENT
+}
+
+model CustomerInvoice {
+  id               String                 @id @default(uuid())
+  invoiceNumber    String                 @unique @map("invoice_number")
+  customerId       String                 @map("customer_id")
+  customer         Customer               @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  invoiceType      InvoiceType            @default(TRAFFIC_SETTLEMENT) @map("invoice_type")
+  status           InvoiceStatus          @default(ISSUED)
+  period           String
+  periodStart      DateTime               @map("period_start")
+  periodEnd        DateTime               @map("period_end")
+  issueDate        DateTime               @default(now()) @map("issue_date")
+  dueDate          DateTime               @map("due_date")
+  paidAt           DateTime?              @map("paid_at")
+  currency         String                 @default("USD")
+  totalMessages    Int                    @default(0) @map("total_messages")
+  billableMessages Int                    @default(0) @map("billable_messages")
+  totalSegments    Int                    @default(0) @map("total_segments")
+  averageRate      Decimal                @default(0.0) @db.Decimal(10, 6) @map("average_rate")
+  subtotal         Decimal                @default(0.0) @db.Decimal(14, 4)
+  taxRate          Decimal                @default(0.0) @db.Decimal(5, 2) @map("tax_rate")
+  taxAmount        Decimal                @default(0.0) @db.Decimal(14, 4) @map("tax_amount")
+  discountAmount   Decimal                @default(0.0) @db.Decimal(14, 4) @map("discount_amount")
+  totalAmount      Decimal                @default(0.0) @db.Decimal(14, 4) @map("total_amount")
+  paidAmount       Decimal                @default(0.0) @db.Decimal(14, 4) @map("paid_amount")
+  balanceDue       Decimal                @default(0.0) @db.Decimal(14, 4) @map("balance_due")
+  paymentTerms     String                 @default("Net-15") @map("payment_terms")
+  bankDetails      Json?                  @map("bank_details")
+  notes            String?
+  createdBy        String?                @map("created_by")
+  createdAt        DateTime               @default(now()) @map("created_at")
+  updatedAt        DateTime               @updatedAt @map("updated_at")
+  deletedAt        DateTime?              @map("deleted_at")
+
+  items            CustomerInvoiceItem[]
+  payments         CustomerInvoicePayment[]
+
+  @@index([customerId])
+  @@index([status])
+  @@index([invoiceNumber])
+  @@index([issueDate])
+  @@index([dueDate])
+  @@map("customer_invoices")
+}
+
+model CustomerInvoiceItem {
+  id           String          @id @default(uuid())
+  invoiceId    String          @map("invoice_id")
+  invoice      CustomerInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  destination  String
+  countryCode  String          @map("country_code")
+  prefix       String?
+  volume       Int             @default(0)
+  segments     Int             @default(0)
+  unitRate     Decimal         @db.Decimal(10, 6) @map("unit_rate")
+  totalAmount  Decimal         @db.Decimal(14, 4) @map("total_amount")
+  createdAt    DateTime        @default(now()) @map("created_at")
+
+  @@index([invoiceId])
+  @@map("customer_invoice_items")
+}
+
+model CustomerInvoicePayment {
+  id                   String          @id @default(uuid())
+  invoiceId            String          @map("invoice_id")
+  invoice              CustomerInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  amount               Decimal         @db.Decimal(14, 4)
+  paymentMethod        String          @default("BANK_WIRE") @map("payment_method")
+  transactionReference String?         @map("transaction_reference")
+  paymentDate          DateTime        @default(now()) @map("payment_date")
+  recordedBy           String?         @map("recorded_by")
+  notes                String?
+  createdAt            DateTime        @default(now()) @map("created_at")
+
+  @@index([invoiceId])
+  @@map("customer_invoice_payments")
+}
+
+// ==========================================
+// SENDER ID MANAGEMENT & ROTATION
+// ==========================================
+
+enum SenderType {
+  ALPHANUMERIC
+  NUMERIC
+  OTHER
+}
+
+enum SenderMessageCategory {
+  OTP
+  TRANSACTIONAL
+  PROMOTIONAL
+  SERVICE
+  OTHER
+}
+
+enum SenderApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+  TEST_ONLY
+}
+
+enum SenderOperationalStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  ARCHIVED
+}
+
+enum SenderAssignmentStatus {
+  ACTIVE
+  SUSPENDED
+  REVOKED
+}
+
+enum SenderSupplierCompatibilityStatus {
+  VERIFIED
+  RESTRICTED
+  TESTING_REQUIRED
+  NOT_SUPPORTED
+}
+
+enum SenderGroupStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum SenderSelectionStrategy {
+  FIXED
+  ROUND_ROBIN
+  WEIGHTED
+  LEAST_USED
+  MANUAL
+}
+
+enum SenderPolicyStatus {
+  ACTIVE
+  DISABLED
+}
+
+model SenderId {
+  id                     String                             @id @default(uuid())
+  senderId               String                             @map("sender_id")
+  displayName            String?                            @map("display_name")
+  description            String?
+  senderType             SenderType                         @default(ALPHANUMERIC) @map("sender_type")
+  countryCode            String?                            @map("country_code")
+  messageCategory        SenderMessageCategory              @default(OTHER) @map("message_category")
+  approvalStatus         SenderApprovalStatus               @default(PENDING) @map("approval_status")
+  operationalStatus      SenderOperationalStatus            @default(ACTIVE) @map("operational_status")
+  isTest                 Boolean                            @default(false) @map("is_test")
+  isProductionEligible   Boolean                            @default(false) @map("is_production_eligible")
+  registrationReference  String?                            @map("registration_reference")
+  approvalDate           DateTime?                          @map("approval_date")
+  expiryDate             DateTime?                          @map("expiry_date")
+  internalNotes          String?                            @map("internal_notes")
+  createdBy              String?                            @map("created_by")
+  createdAt              DateTime                           @default(now()) @map("created_at")
+  updatedAt              DateTime                           @updatedAt @map("updated_at")
+  deletedAt              DateTime?                          @map("deleted_at")
+
+  customerAssignments    SenderIdCustomerAssignment[]
+  supplierCompatibilities SenderIdSupplierCompatibility[]
+  groupMemberships       SenderIdGroupMember[]
+  policyMemberships      SenderIdPolicyMember[]
+  usages                 SenderIdUsage[]
+  auditLogs              SenderIdAuditLog[]
+
+  @@index([senderId])
+  @@index([approvalStatus])
+  @@index([operationalStatus])
+  @@index([isTest])
+  @@index([isProductionEligible])
+  @@index([countryCode])
+  @@map("sender_ids")
+}
+
+model SenderIdCustomerAssignment {
+  id               String                 @id @default(uuid())
+  senderIdId       String                 @map("sender_id_id")
+  senderId         SenderId               @relation(fields: [senderIdId], references: [id], onDelete: Cascade)
+  customerId       String                 @map("customer_id")
+  customer         Customer               @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  assignmentStatus SenderAssignmentStatus @default(ACTIVE) @map("assignment_status")
+  assignedAt       DateTime               @default(now()) @map("assigned_at")
+  assignedBy       String?                @map("assigned_by")
+  createdAt        DateTime               @default(now()) @map("created_at")
+  updatedAt        DateTime               @updatedAt @map("updated_at")
+
+  @@unique([senderIdId, customerId])
+  @@index([customerId])
+  @@index([assignmentStatus])
+  @@map("sender_id_customer_assignments")
+}
+
+model SenderIdSupplierCompatibility {
+  id                  String                            @id @default(uuid())
+  senderIdId          String                            @map("sender_id_id")
+  senderId            SenderId                          @relation(fields: [senderIdId], references: [id], onDelete: Cascade)
+  supplierId          String                            @map("supplier_id")
+  supplier            Supplier                          @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  countryCode         String?                           @map("country_code")
+  messageCategory     SenderMessageCategory?            @map("message_category")
+  compatibilityStatus SenderSupplierCompatibilityStatus @default(VERIFIED) @map("compatibility_status")
+  supplierReference   String?                           @map("supplier_reference")
+  verifiedAt          DateTime?                         @map("verified_at")
+  notes               String?
+  createdAt           DateTime                          @default(now()) @map("created_at")
+  updatedAt           DateTime                          @updatedAt @map("updated_at")
+
+  @@unique([senderIdId, supplierId, countryCode], map: "sender_id_supplier_comp_unique")
+  @@index([supplierId])
+  @@index([compatibilityStatus])
+  @@map("sender_id_supplier_compatibilities")
+}
+
+model SenderIdGroup {
+  id              String                 @id @default(uuid())
+  name            String
+  description     String?
+  countryCode     String?                @map("country_code")
+  messageCategory SenderMessageCategory? @map("message_category")
+  customerId      String?                @map("customer_id")
+  customer        Customer?              @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  status          SenderGroupStatus      @default(ACTIVE)
+  createdAt       DateTime               @default(now()) @map("created_at")
+  updatedAt       DateTime               @updatedAt @map("updated_at")
+
+  members         SenderIdGroupMember[]
+  policies        SenderIdSelectionPolicy[]
+
+  @@index([status])
+  @@index([customerId])
+  @@map("sender_id_groups")
+}
+
+model SenderIdGroupMember {
+  id         String        @id @default(uuid())
+  groupId    String        @map("group_id")
+  group      SenderIdGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  senderIdId String        @map("sender_id_id")
+  senderId   SenderId      @relation(fields: [senderIdId], references: [id], onDelete: Cascade)
+  createdAt  DateTime      @default(now()) @map("created_at")
+
+  @@unique([groupId, senderIdId])
+  @@index([senderIdId])
+  @@map("sender_id_group_members")
+}
+
+model SenderIdSelectionPolicy {
+  id                String                  @id @default(uuid())
+  name              String
+  description       String?
+  customerId        String?                 @map("customer_id")
+  customer          Customer?               @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  groupId           String?                 @map("group_id")
+  group             SenderIdGroup?          @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  messageCategory   SenderMessageCategory?  @map("message_category")
+  countryCode       String?                 @map("country_code")
+  selectionStrategy SenderSelectionStrategy @default(ROUND_ROBIN) @map("selection_strategy")
+  status            SenderPolicyStatus      @default(ACTIVE)
+  lastIndex         Int                     @default(0) @map("last_index")
+  createdAt         DateTime                @default(now()) @map("created_at")
+  updatedAt         DateTime                @updatedAt @map("updated_at")
+
+  members           SenderIdPolicyMember[]
+
+  @@index([customerId])
+  @@index([status])
+  @@map("sender_id_selection_policies")
+}
+
+model SenderIdPolicyMember {
+  id         String                  @id @default(uuid())
+  policyId   String                  @map("policy_id")
+  policy     SenderIdSelectionPolicy @relation(fields: [policyId], references: [id], onDelete: Cascade)
+  senderIdId String                  @map("sender_id_id")
+  senderId   SenderId                @relation(fields: [senderIdId], references: [id], onDelete: Cascade)
+  weight     Int                     @default(100)
+  priority   Int                     @default(1)
+  enabled    Boolean                 @default(true)
+  createdAt  DateTime                @default(now()) @map("created_at")
+  updatedAt  DateTime                @updatedAt @map("updated_at")
+
+  @@unique([policyId, senderIdId])
+  @@index([senderIdId])
+  @@map("sender_id_policy_members")
+}
+
+model SenderIdUsage {
+  id             String    @id @default(uuid())
+  senderIdId     String    @map("sender_id_id")
+  senderId       SenderId  @relation(fields: [senderIdId], references: [id], onDelete: Cascade)
+  customerId     String?   @map("customer_id")
+  customer       Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  supplierId     String?   @map("supplier_id")
+  supplier       Supplier? @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  usageDate      DateTime  @default(now()) @map("usage_date")
+  submittedCount Int       @default(0) @map("submitted_count")
+  acceptedCount  Int       @default(0) @map("accepted_count")
+  deliveredCount Int       @default(0) @map("delivered_count")
+  failedCount    Int       @default(0) @map("failed_count")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  @@index([senderIdId])
+  @@index([customerId])
+  @@index([usageDate])
+  @@map("sender_id_usages")
+}
+
+model SenderIdAuditLog {
+  id             String    @id @default(uuid())
+  senderIdId     String?   @map("sender_id_id")
+  senderId       SenderId? @relation(fields: [senderIdId], references: [id], onDelete: SetNull)
+  performedBy    String    @map("performed_by")
+  action         String
+  previousValues Json?     @map("previous_values")
+  newValues      Json?     @map("new_values")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  @@index([senderIdId])
+  @@index([createdAt])
+  @@map("sender_id_audit_logs")
+}
+
+// ==========================================
+// DYNAMIC SWITCHING, ROUTING & FAILOVER ENGINE
+// ==========================================
+
+enum RoutingPolicyType {
+  COUNTRY_BASED
+  PREFIX_BASED
+  CUSTOMER_SPECIFIC
+  OPERATOR_BASED
+  SENDER_ID_BASED
+  CATEGORY_BASED
+  PRIORITY_BASED
+  CATCH_ALL
+}
+
+enum RoutingRuleStatus {
+  ACTIVE
+  DISABLED
+  SUSPENDED
+}
+
+enum RouteGroupStrategy {
+  PRIORITY_FAILOVER
+  WEIGHTED_DISTRIBUTION
+  LOWEST_COST
+  MANUAL_PRIORITY
+  QUALITY_SCORING
+}
+
+enum RouteGroupStatus {
+  ACTIVE
+  DISABLED
+  MAINTENANCE
+}
+
+enum SupplierHealthStatus {
+  HEALTHY
+  DEGRADED
+  DOWN
+  UNKNOWN
+}
+
+model MobileCountry {
+  id          String   @id @default(uuid())
+  countryName String   @map("country_name")
+  iso2        String   @unique
+  iso3        String   @unique
+  callingCode String   @map("calling_code")
+  mcc         String
+  status      String   @default("ACTIVE")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  networks    MobileNetwork[]
+  prefixes    MobileNumberPrefix[]
+
+  @@index([callingCode])
+  @@index([mcc])
+  @@map("mobile_countries")
+}
+
+model MobileNetwork {
+  id              String        @id @default(uuid())
+  mobileCountryId String        @map("mobile_country_id")
+  country         MobileCountry @relation(fields: [mobileCountryId], references: [id], onDelete: Cascade)
+  operatorName    String        @map("operator_name")
+  networkName     String?       @map("network_name")
+  mcc             String
+  mnc             String
+  status          String        @default("ACTIVE")
+  effectiveFrom   DateTime      @default(now()) @map("effective_from")
+  effectiveTo     DateTime?     @map("effective_to")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  prefixes        MobileNumberPrefix[]
+
+  @@unique([mcc, mnc])
+  @@index([mobileCountryId])
+  @@index([mcc])
+  @@map("mobile_networks")
+}
+
+model MobileNumberPrefix {
+  id                 String         @id @default(uuid())
+  mobileCountryId    String         @map("mobile_country_id")
+  country            MobileCountry  @relation(fields: [mobileCountryId], references: [id], onDelete: Cascade)
+  mobileNetworkId    String?        @map("mobile_network_id")
+  network            MobileNetwork? @relation(fields: [mobileNetworkId], references: [id], onDelete: SetNull)
+  prefix             String         @unique
+  numberLengthMin    Int            @default(8) @map("number_length_min")
+  numberLengthMax    Int            @default(15) @map("number_length_max")
+  source             String         @default("SYSTEM")
+  verificationStatus String         @default("VERIFIED") @map("verification_status")
+  createdAt          DateTime       @default(now()) @map("created_at")
+  updatedAt          DateTime       @updatedAt @map("updated_at")
+
+  @@index([prefix])
+  @@index([mobileCountryId])
+  @@map("mobile_number_prefixes")
+}
+
+model RouteGroup {
+  id                 String             @id @default(uuid())
+  groupCode          String             @unique @map("group_code")
+  name               String
+  description        String?
+  destinationCountry String?            @map("destination_country")
+  strategy           RouteGroupStrategy @default(PRIORITY_FAILOVER)
+  status             RouteGroupStatus   @default(ACTIVE)
+  defaultFallback    String?            @default("NEXT_ELIGIBLE") @map("default_fallback")
+  createdAt          DateTime           @default(now()) @map("created_at")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
+
+  members            RouteGroupMember[]
+  routingRules       RoutingRule[]
+
+  @@index([status])
+  @@map("route_groups")
+}
+
+model RouteGroupMember {
+  id                    String               @id @default(uuid())
+  routeGroupId          String               @map("route_group_id")
+  routeGroup            RouteGroup           @relation(fields: [routeGroupId], references: [id], onDelete: Cascade)
+  supplierId            String               @map("supplier_id")
+  supplier              Supplier             @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  priorityOrder         Int                  @default(1) @map("priority_order")
+  trafficWeight         Int                  @default(100) @map("traffic_weight")
+  supplierCostReference Decimal              @default(0.0100) @db.Decimal(10, 6) @map("supplier_cost_reference")
+  tpsLimit              Int                  @default(100) @map("tps_limit")
+  enabled               Boolean              @default(true)
+  failoverEligible      Boolean              @default(true) @map("failover_eligible")
+  healthStatus          SupplierHealthStatus @default(HEALTHY) @map("health_status")
+  createdAt             DateTime             @default(now()) @map("created_at")
+  updatedAt             DateTime             @updatedAt @map("updated_at")
+
+  @@unique([routeGroupId, supplierId])
+  @@index([routeGroupId])
+  @@index([supplierId])
+  @@map("route_group_members")
+}
+
+model RoutingRule {
+  id                  String            @id @default(uuid())
+  ruleCode            String            @unique @map("rule_code")
+  name                String
+  description         String?
+  policyType          RoutingPolicyType @default(COUNTRY_BASED) @map("policy_type")
+  targetSupplierId    String?           @map("target_supplier_id")
+  targetSupplier      Supplier?         @relation(fields: [targetSupplierId], references: [id], onDelete: SetNull)
+  targetRouteGroupId  String?           @map("target_route_group_id")
+  targetRouteGroup    RouteGroup?       @relation(fields: [targetRouteGroupId], references: [id], onDelete: SetNull)
+  priority            Int               @default(1)
+  supplierBaseCost    Decimal           @default(0.0090) @db.Decimal(10, 6) @map("supplier_base_cost")
+  customerSellingRate Decimal           @default(0.0140) @db.Decimal(10, 6) @map("customer_selling_rate")
+  grossMargin         Decimal           @default(0.0050) @db.Decimal(10, 6) @map("gross_margin")
+  currency            String            @default("USD")
+  tpsCeiling          Int               @default(250) @map("tps_ceiling")
+  status              RoutingRuleStatus @default(ACTIVE)
+  effectiveFrom       DateTime          @default(now()) @map("effective_from")
+  effectiveTo         DateTime?         @map("effective_to")
+  createdAt           DateTime          @default(now()) @map("created_at")
+  updatedAt           DateTime          @updatedAt @map("updated_at")
+
+  conditions          RoutingCondition[]
+  messages            CustomerMessage[]
+
+  @@index([policyType])
+  @@index([status])
+  @@index([priority])
+  @@map("routing_rules")
+}
+
+model RoutingCondition {
+  id            String      @id @default(uuid())
+  routingRuleId String      @map("routing_rule_id")
+  routingRule   RoutingRule @relation(fields: [routingRuleId], references: [id], onDelete: Cascade)
+  conditionType String      @map("condition_type")
+  operator      String      @default("EQUALS")
+  value         String
+  logicGate     String      @default("AND") @map("logic_gate")
+  createdAt     DateTime    @default(now()) @map("created_at")
+
+  @@index([routingRuleId])
+  @@map("routing_conditions")
+}
+
+model FailoverPolicy {
+  id                     String   @id @default(uuid())
+  name                   String
+  enabled                Boolean  @default(true)
+  maxAttempts            Int      @default(3) @map("max_attempts")
+  connectionTimeoutMs    Int      @default(3500) @map("connection_timeout_ms")
+  responseTimeoutMs      Int      @default(5000) @map("response_timeout_ms")
+  retryableErrorCodes    String   @default("TIMEOUT,NETWORK_ERROR,HTTP_500,HTTP_502,HTTP_503,HTTP_504,ESME_RSYSERR") @map("retryable_error_codes")
+  nonRetryableErrorCodes String   @default("INVALID_DESTINATION,REJECTED_SENDER,INSUFFICIENT_FUNDS,HTTP_400,HTTP_401") @map("non_retryable_error_codes")
+  failoverCooldownSec    Int      @default(30) @map("failover_cooldown_sec")
+  maxFailoverDepth       Int      @default(3) @map("max_failover_depth")
+  isDefault              Boolean  @default(true) @map("is_default")
+  createdAt              DateTime @default(now()) @map("created_at")
+  updatedAt              DateTime @updatedAt @map("updated_at")
+
+  @@map("failover_policies")
+}
+
+model SupplierAttempt {
+  id                String          @id @default(uuid())
+  messageId         String          @map("message_id")
+  message           CustomerMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  supplierId        String          @map("supplier_id")
+  supplier          Supplier        @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  routeId           String?         @map("route_id")
+  routeGroupId      String?         @map("route_group_id")
+  attemptNumber     Int             @default(1) @map("attempt_number")
+  requestPayload    String?         @map("request_payload")
+  responsePayload   String?         @map("response_payload")
+  statusCode        Int?            @map("status_code")
+  status            String          @default("SUCCESS")
+  supplierMessageId String?         @map("supplier_message_id")
+  latencyMs         Int?            @map("latency_ms")
+  cost              Decimal         @default(0.0) @db.Decimal(10, 6)
+  errorMessage      String?         @map("error_message")
+  createdAt         DateTime        @default(now()) @map("created_at")
+
+  @@index([messageId])
+  @@index([supplierId])
+  @@map("supplier_attempts")
 }

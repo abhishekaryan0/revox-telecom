@@ -112,4 +112,43 @@ export const userService = {
   async remove(id: string) {
     await prisma.user.delete({ where: { id } });
   },
+
+  async listSessions() {
+    const sessions = await prisma.session.findMany({
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            role: true,
+            status: true,
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    const now = new Date();
+    return sessions.map((s) => ({
+      id: s.id,
+      userId: s.userId,
+      user: s.user,
+      tokenPrefix: s.token.slice(0, 14) + "...",
+      ipAddress: s.ipAddress || "::1",
+      userAgent: s.userAgent || "Web Console / REST Client",
+      createdAt: s.createdAt,
+      expiresAt: s.expiresAt,
+      revokedAt: s.revokedAt,
+      isExpired: now > new Date(s.expiresAt),
+      isActive: !s.revokedAt && now <= new Date(s.expiresAt),
+    }));
+  },
+
+  async revokeSession(sessionId: string) {
+    await prisma.session.delete({
+      where: { id: sessionId },
+    });
+    return { revoked: true, id: sessionId };
+  },
 };
