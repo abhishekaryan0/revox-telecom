@@ -1,13 +1,14 @@
 import { z } from "zod";
 
 export const userIdParamSchema = z.object({
-  id: z.uuid("Invalid user id"),
+  id: z.string().uuid("Invalid user id"),
 });
 
 export const createUserSchema = z.object({
   name: z.string().trim().min(2).max(100),
-  email: z.email().toLowerCase(),
-  role: z.enum(["ADMIN", "USER"]).optional(),
+  email: z.string().trim().email("Invalid email address").toLowerCase(),
+  password: z.string().min(8, "Password must be at least 8 characters").optional(),
+  role: z.enum(["SUPER_ADMIN", "ADMIN", "OPERATOR", "USER"]).optional(),
 });
 
 export const updateUserSchema = createUserSchema.partial().refine((d) => Object.keys(d).length > 0, {
