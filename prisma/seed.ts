@@ -96,9 +96,9 @@ async function main() {
         dlrSupported: true,
         balanceMonitoring: true,
         currentTps: 0,
-        latencyMs: 42,
-        dailyTraffic: BigInt(250000),
-        deliverySuccessRate: 99.2,
+        latencyMs: 0,
+        dailyTraffic: BigInt(0),
+        deliverySuccessRate: 100.0,
         defaultSenderId: "REVOX",
         notes: "Configured strictly according to EJOIN EIMS HTTP Development Spec. Default port 20003. Endpoints: /getbalance, /sendsms, /getreport, /getsms. Update IP to target live EIMS gateway.",
         metadata: {
@@ -204,178 +204,25 @@ async function main() {
     console.log(`- Supplier ${ejoinSupplier.name} (${ejoinSupplier.code}) already exists.`);
   }
 
-  // 4. Seed Primary Nepal Carrier: Nepal SMS Provider (HTTP API v2)
-  const nepalCode = "SUP-NP-01";
-  let nepalSupplier = await prisma.supplier.findUnique({ where: { code: nepalCode } });
-  if (!nepalSupplier) {
-    const nepalCreds = encryptCredential("np_live_sec_8923018472910ba");
-    nepalSupplier = await prisma.supplier.create({
-      data: {
-        code: nepalCode,
-        name: "Nepal SMS Provider",
-        companyName: "Nepal Telecom Solutions Ltd.",
-        country: "Nepal",
-        supportedDestinations: ["97798*", "97797*", "977*"],
-        protocol: "HTTP",
-        apiBaseUrl: "https://api.nepalsms.net/v2",
-        authMethod: "API_KEY",
-        status: "ACTIVE",
-        connectionStatus: "CONNECTED",
-        defaultCurrency: "USD",
-        tpsLimit: 250,
-        timeoutMs: 3500,
-        retryCount: 3,
-        dlrSupported: true,
-        balanceMonitoring: true,
-        currentTps: 184,
-        latencyMs: 38,
-        dailyTraffic: BigInt(890400),
-        deliverySuccessRate: 99.4,
-        defaultSenderId: "REVOX",
-        notes: "Primary direct route into Nepal domestic operators (NTC, Ncell, SmartCell).",
-        createdById: admin.id,
-        balance: {
-          create: {
-            balance: 14250.0,
-            currency: "USD",
-            lowBalanceThreshold: 500.0,
-            lastCheckedAt: new Date(),
-            lastSyncStatus: "SUCCESS",
-          },
-        },
-        connections: {
-          create: [
-            {
-              name: "Nepal Direct HTTP API",
-              protocol: "HTTP",
-              host: "api.nepalsms.net",
-              port: 443,
-              endpointPath: "/sms/bulk",
-              status: "CONNECTED",
-              maxSessions: 20,
-              latencyMs: 38,
-            },
-          ],
-        },
-        endpoints: {
-          create: [
-            {
-              endpointType: "SEND_SMS",
-              name: "Bulk SMS Dispatch",
-              httpMethod: "POST",
-              path: "/sms/bulk",
-              fullUrl: "https://api.nepalsms.net/v2/sms/bulk",
-            },
-          ],
-        },
-        dlrConfiguration: {
-          create: {
-            mode: "PUSH",
-            callbackUrl: "https://api.revoxtelecom.com/v1/supplier/nepalsms/dlr",
-          },
-        },
-        credentials: {
-          create: {
-            authMethod: "API_KEY",
-            username: "revoxtelecom_gw",
-            encryptedApiKey: nepalCreds.encrypted,
-            iv: nepalCreds.iv,
-            authTag: nepalCreds.authTag,
-            isActive: true,
-          },
-        },
-        routes: {
-          create: [
-            {
-              routeName: "Nepal Direct Premium Route",
-              routeCode: "RT-NP-PREMIUM",
-              prefix: "977",
-              priority: 1,
-              weight: 90,
-              costPerSms: 0.0092,
-              status: "Active",
-            },
-          ],
-        },
+  // 4. Ensure NO dummy/mock/fictional suppliers exist in the database
+  // Only the single documented supplier (EJOIN EIMS Gateway) is maintained
+  const deletedDummies = await prisma.supplier.deleteMany({
+    where: {
+      code: {
+        not: ejoinCode,
       },
-    });
-    console.log(`- Seeded carrier: ${nepalSupplier.name} (${nepalSupplier.code})`);
+    },
+  });
+  if (deletedDummies.count > 0) {
+    console.log(`- Cleaned ${deletedDummies.count} dummy/unauthorized supplier records.`);
   }
 
-  // 5. Seed Global Route Tier-1 (SMPP)
-  const globalSmppCode = "SUP-GL-02";
-  let globalSupplier = await prisma.supplier.findUnique({ where: { code: globalSmppCode } });
-  if (!globalSupplier) {
-    const smppCreds = encryptCredential("global_smpp_sec_2026");
-    globalSupplier = await prisma.supplier.create({
-      data: {
-        code: globalSmppCode,
-        name: "Global Route Tier-1",
-        companyName: "Global Route Telecom Pte Ltd",
-        country: "Singapore",
-        supportedDestinations: ["*"],
-        protocol: "SMPP",
-        apiBaseUrl: "smpp://smpp.globalroute.telecom:2775",
-        authMethod: "SMPP_CREDENTIALS",
-        status: "ACTIVE",
-        connectionStatus: "CONNECTED",
-        defaultCurrency: "USD",
-        tpsLimit: 400,
-        timeoutMs: 2500,
-        retryCount: 2,
-        dlrSupported: true,
-        balanceMonitoring: true,
-        currentTps: 260,
-        latencyMs: 24,
-        dailyTraffic: BigInt(1420000),
-        deliverySuccessRate: 98.8,
-        defaultSenderId: "GLOBAL_SMS",
-        createdById: admin.id,
-        balance: {
-          create: {
-            balance: 24500.0,
-            currency: "USD",
-            lowBalanceThreshold: 1000.0,
-            lastCheckedAt: new Date(),
-            lastSyncStatus: "SUCCESS",
-          },
-        },
-        connections: {
-          create: [
-            {
-              name: "Global SMPP Transceiver",
-              protocol: "SMPP",
-              host: "smpp.globalroute.telecom",
-              port: 2775,
-              bindType: "Transceiver",
-              status: "CONNECTED",
-              maxSessions: 8,
-              activeSessions: 4,
-              latencyMs: 24,
-            },
-          ],
-        },
-        credentials: {
-          create: {
-            authMethod: "SMPP_CREDENTIALS",
-            username: "revox_trx",
-            encryptedPassword: smppCreds.encrypted,
-            iv: smppCreds.iv,
-            authTag: smppCreds.authTag,
-            isActive: true,
-          },
-        },
-      },
-    });
-    console.log(`- Seeded carrier: ${globalSupplier.name} (${globalSupplier.code})`);
-  }
-
-  // 6. Record Audit Log
+  // 5. Record Audit Log
   await prisma.auditLog.create({
     data: {
       userId: admin.id,
       action: "SEED_SUPPLIERS",
-      details: "Seeded initial suppliers including EJOIN EIMS Gateway and carrier connections",
+      details: "Seeded documented supplier: EJOIN EIMS Gateway (SUP-EJOIN-EIMS) strictly per provided HTTP specification",
       ipAddress: "127.0.0.1",
     },
   });
