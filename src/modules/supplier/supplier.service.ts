@@ -12,6 +12,12 @@ function serializeSupplier(supplier: any) {
   const creds = supplier.credentials && supplier.credentials[0];
   const balance = supplier.balance ? Number(supplier.balance.balance) : 0;
   const giftBalance = supplier.balance ? Number(supplier.balance.giftBalance) : 0;
+  const costPerSms = supplier.routes?.[0]?.costPerSms
+    ? Number(supplier.routes[0].costPerSms)
+    : Number(supplier.metadata?.costPerSms || 0.0095);
+  const lowBalanceThreshold = supplier.balance?.lowBalanceThreshold
+    ? Number(supplier.balance.lowBalanceThreshold)
+    : 100;
 
   return {
     id: supplier.id,
@@ -26,6 +32,9 @@ function serializeSupplier(supplier: any) {
     status: supplier.status,
     connectionStatus: supplier.connectionStatus,
     defaultCurrency: supplier.defaultCurrency,
+    currency: supplier.defaultCurrency,
+    costPerSms,
+    lowBalanceThreshold,
     tpsLimit: supplier.tpsLimit,
     timeoutMs: supplier.timeoutMs,
     retryCount: supplier.retryCount,
@@ -50,6 +59,7 @@ function serializeSupplier(supplier: any) {
     dlrCallbackUrl: supplier.dlrConfiguration?.callbackUrl || null,
     connections: supplier.connections || [],
     endpoints: supplier.endpoints || [],
+    routes: supplier.routes || [],
     createdAt: supplier.createdAt,
     updatedAt: supplier.updatedAt,
   };
@@ -104,6 +114,7 @@ export const supplierService = {
           credentials: { where: { isActive: true }, take: 1 },
           endpoints: true,
           connections: true,
+          routes: true,
           dlrConfiguration: true,
         },
       }),
