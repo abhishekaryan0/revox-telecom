@@ -1,9 +1,17 @@
 import "dotenv/config";
+import pg from "pg";
 import bcrypt from "bcrypt";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client.js";
 
-const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! });
+const isRds = (process.env.DATABASE_URL || "").includes("rds.amazonaws.com");
+
+const pool = new pg.Pool({
+  connectionString: process.env.DATABASE_URL!,
+  ssl: isRds ? { rejectUnauthorized: false } : undefined,
+});
+
+const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
 
 async function main() {
@@ -52,13 +60,13 @@ async function main() {
     data: {
       userId: admin.id,
       action: "SYSTEM_SEED",
-      details: "Database seeded with initial Super Admin accounts",
+      details: "Database seeded with initial Super Admin accounts on AWS RDS",
       ipAddress: "127.0.0.1",
       userAgent: "Prisma Seed Script",
     },
   });
 
-  console.log("Seed completed successfully:");
+  console.log("Seed completed successfully on AWS RDS:");
   console.log(`- ${admin.email} (Role: ${admin.role})`);
   console.log(`- ${testAdmin.email} (Role: ${testAdmin.role})`);
 }
@@ -68,4 +76,7 @@ main()
     console.error(e);
     process.exit(1);
   })
-  .finally(() => prisma.$disconnect());
+  .finally(async () => {
+    await prisma.$disconnect();
+    await pool.end();
+  });

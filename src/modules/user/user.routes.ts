@@ -1,9 +1,18 @@
 import { Router } from "express";
 import { validate } from "../../middlewares/validate.js";
+import { authenticate } from "../../middlewares/auth.js";
 import { userController } from "./user.controller.js";
-import { createUserSchema, listUsersQuerySchema, updateUserSchema, userIdParamSchema } from "./user.schema.js";
+import {
+  createUserSchema,
+  listUsersQuerySchema,
+  updateUserSchema,
+  userIdParamSchema,
+} from "./user.schema.js";
 
 const router = Router();
+
+// Protect all user management endpoints with authentication
+router.use(authenticate);
 
 router.get("/", validate({ query: listUsersQuerySchema }), userController.list);
 router.get("/:id", validate({ params: userIdParamSchema }), userController.getById);

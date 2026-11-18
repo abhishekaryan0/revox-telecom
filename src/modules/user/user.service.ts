@@ -15,7 +15,7 @@ export const userService = {
         }
       : {};
 
-    const [items, total] = await prisma.$transaction([
+    const [items, total] = await Promise.all([
       prisma.user.findMany({
         where,
         skip: (page - 1) * limit,
