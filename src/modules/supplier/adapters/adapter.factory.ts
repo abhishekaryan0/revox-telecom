@@ -1,8 +1,10 @@
 import { ISupplierAdapter } from "./supplier.adapter.interface.js";
 import { EjoinEimsAdapter } from "./ejoin-eims.adapter.js";
+import { BulkSmsBdAdapter } from "./bulksmsbd.adapter.js";
 import { GenericHttpAdapter } from "./generic-http.adapter.js";
 
 const ejoinAdapter = new EjoinEimsAdapter();
+const bulkSmsBdAdapter = new BulkSmsBdAdapter();
 const genericAdapter = new GenericHttpAdapter();
 
 export function getSupplierAdapter(supplierCodeOrType?: string | null, metadata?: any): ISupplierAdapter {
@@ -11,6 +13,10 @@ export function getSupplierAdapter(supplierCodeOrType?: string | null, metadata?
 
   if (code.includes("ejoin") || code.includes("eims") || adapterType === "ejoin-eims") {
     return ejoinAdapter;
+  }
+
+  if (code.includes("bulksms") || code.includes("bd") || adapterType === "bulksmsbd") {
+    return bulkSmsBdAdapter;
   }
 
   return genericAdapter;

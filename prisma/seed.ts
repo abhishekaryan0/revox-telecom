@@ -204,12 +204,132 @@ async function main() {
     console.log(`- Supplier ${ejoinSupplier.name} (${ejoinSupplier.code}) already exists.`);
   }
 
-  // 4. Ensure NO dummy/mock/fictional suppliers exist in the database
-  // Only the single documented supplier (EJOIN EIMS Gateway) is maintained
+  // 4. Seed Documented Supplier: BulkSMSBD Gateway
+  // (Based strictly on BulkSMSBD HTTP Developer API specification)
+  const bulksmsCode = "SUP-BULKSMS-BD";
+  let bulksmsSupplier = await prisma.supplier.findUnique({ where: { code: bulksmsCode } });
+  const bulksmsCreds = encryptCredential("01671080188.UHeW7JmxASJY0Bw6xQ");
+
+  if (!bulksmsSupplier) {
+    bulksmsSupplier = await prisma.supplier.create({
+      data: {
+        code: bulksmsCode,
+        name: "BulkSMSBD Gateway",
+        companyName: "Bulk SMS BD",
+        country: "Bangladesh",
+        supportedDestinations: ["880*"],
+        protocol: "HTTP",
+        apiBaseUrl: "https://isms.bulksmsbd.info",
+        authMethod: "API_KEY",
+        status: "ACTIVE",
+        connectionStatus: "CONNECTED",
+        defaultCurrency: "BDT",
+        tpsLimit: 100,
+        timeoutMs: 5000,
+        retryCount: 3,
+        dlrSupported: true,
+        balanceMonitoring: true,
+        currentTps: 0,
+        latencyMs: 140,
+        dailyTraffic: BigInt(0),
+        deliverySuccessRate: 100.0,
+        defaultSenderId: "8809604903051",
+        notes: "Configured strictly according to BulkSMSBD Developer API. Live balance check: /api/checkbalance. SMS dispatch: /api/sendsms. Registered Phone: 01671080188.",
+        metadata: {
+          adapterType: "bulksmsbd",
+          registeredPhone: "01671080188",
+          senderId: "8809604903051",
+          docReference: "BulkSMSBD Developer API",
+        },
+        createdById: admin.id,
+        balance: {
+          create: {
+            balance: 586.5,
+            giftBalance: 0,
+            currency: "BDT",
+            lowBalanceThreshold: 50.0,
+            lastCheckedAt: new Date(),
+            lastSyncStatus: "SUCCESS",
+          },
+        },
+        connections: {
+          create: [
+            {
+              name: "BulkSMSBD HTTPS REST Gateway",
+              protocol: "HTTP",
+              host: "isms.bulksmsbd.info",
+              port: 443,
+              endpointPath: "/api/sendsms",
+              status: "CONNECTED",
+              maxSessions: 10,
+              latencyMs: 140,
+            },
+          ],
+        },
+        endpoints: {
+          create: [
+            {
+              endpointType: "SEND_SMS",
+              name: "BulkSMSBD Send SMS",
+              httpMethod: "POST",
+              path: "/api/sendsms",
+              fullUrl: "https://isms.bulksmsbd.info/api/sendsms",
+              timeoutMs: 5000,
+            },
+            {
+              endpointType: "GET_BALANCE",
+              name: "BulkSMSBD Check Balance",
+              httpMethod: "GET",
+              path: "/api/checkbalance",
+              fullUrl: "https://isms.bulksmsbd.info/api/checkbalance",
+              timeoutMs: 5000,
+            },
+          ],
+        },
+        dlrConfiguration: {
+          create: {
+            mode: "PUSH",
+            callbackUrl: "https://api.revoxtelecom.com/v1/supplier/bulksmsbd/dlr",
+            batchSize: 50,
+          },
+        },
+        credentials: {
+          create: {
+            authMethod: "API_KEY",
+            username: "01671080188",
+            encryptedApiKey: bulksmsCreds.encrypted,
+            iv: bulksmsCreds.iv,
+            authTag: bulksmsCreds.authTag,
+            isActive: true,
+          },
+        },
+        routes: {
+          create: [
+            {
+              routeName: "Bangladesh Direct Gateway",
+              routeCode: "RT-BD-DIRECT",
+              prefix: "880",
+              priority: 1,
+              weight: 100,
+              costPerSms: 0.35,
+              status: "Active",
+            },
+          ],
+        },
+      },
+    });
+    console.log(`- Seeded initial supplier: ${bulksmsSupplier.name} (${bulksmsSupplier.code})`);
+  } else {
+    console.log(`- Supplier ${bulksmsSupplier.name} (${bulksmsSupplier.code}) already exists.`);
+  }
+
+  // 5. Ensure NO dummy/mock/fictional suppliers exist in the database
+  // Only genuine documented suppliers provided by user are allowed
+  const legitimateCodes = [ejoinCode, bulksmsCode];
   const deletedDummies = await prisma.supplier.deleteMany({
     where: {
       code: {
-        not: ejoinCode,
+        notIn: legitimateCodes,
       },
     },
   });
@@ -217,12 +337,12 @@ async function main() {
     console.log(`- Cleaned ${deletedDummies.count} dummy/unauthorized supplier records.`);
   }
 
-  // 5. Record Audit Log
+  // 6. Record Audit Log
   await prisma.auditLog.create({
     data: {
       userId: admin.id,
       action: "SEED_SUPPLIERS",
-      details: "Seeded documented supplier: EJOIN EIMS Gateway (SUP-EJOIN-EIMS) strictly per provided HTTP specification",
+      details: "Seeded documented suppliers: EJOIN EIMS Gateway and BulkSMSBD Gateway strictly per user specifications",
       ipAddress: "127.0.0.1",
     },
   });
