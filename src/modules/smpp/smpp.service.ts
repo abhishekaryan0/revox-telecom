@@ -1,9 +1,16 @@
 import crypto from "crypto";
 import bcrypt from "bcrypt";
+import smpp from "smpp";
 import { prisma } from "../../lib/prisma.js";
 import { ApiError } from "../../utils/api-error.js";
 import { ipWhitelistService } from "../ip-whitelist/ip-whitelist.service.js";
 import { CreateSmppAccountInput, UpdateSmppAccountInput } from "./smpp.schema.js";
+import { senderSelectionEngine } from "../sender-id/sender-id-selection.engine.js";
+import { destinationResolverService } from "../switching/destination-resolver.service.js";
+import { routingEngineService } from "../switching/routing-engine.service.js";
+import { getSupplierAdapter } from "../supplier/adapters/adapter.factory.js";
+import { smppSessionManager } from "./smpp-session.manager.js";
+import { env } from "../../config/env.js";
 
 // Cryptographically secure SMPP password generator (SMPP 3.4 max length compatible)
 function generateSecureSmppPassword(length = 10): string {
@@ -694,16 +701,23 @@ export const smppService = {
   /**
    * Get Server Listener Status
    */
-  getServerStatus() {
+  async getServerStatus() {
+    const activeCount = smppSessionManager.getActiveConnectionsCount();
+    const activeDbSessions = await prisma.customerSmppSession.count({
+      where: { sessionStatus: "BOUND" },
+    }).catch(() => 0);
+
+    const isRunning = smppSessionManager.isListening() || activeCount > 0;
     return {
-      running: false,
-      port: 2775,
+      running: isRunning,
+      port: env.SMPP_PORT || 2775,
       protocol: "SMPP v3.4",
-      host: "smpp.revoxtelecom.com",
-      status: "STANDBY_PENDING_DEPLOYMENT",
-      message:
-        "RevoxTelecom SMPP TCP listener on port 2775 is in standby mode. Customer credentials and bind quotas are fully provisioned in PostgreSQL ready for verification when the SMPP daemon is started.",
-      activeConnectionsCount: 0,
+      host: env.SMPP_HOST === "0.0.0.0" ? "smpp.revoxtelecom.com" : env.SMPP_HOST,
+      status: isRunning ? "RUNNING" : "STANDBY_READY",
+      message: isRunning
+        ? `RevoxTelecom SMPP TCP listener is actively processing binds on port ${env.SMPP_PORT || 2775}.`
+        : `RevoxTelecom SMPP TCP daemon configured for port ${env.SMPP_PORT || 2775}. Start daemon with 'npm run start:smpp'.`,
+      activeConnectionsCount: Math.max(activeCount, activeDbSessions),
     };
   },
 
@@ -833,5 +847,446 @@ export const smppService = {
       account,
       customer: account.customer,
     };
+  },
+
+  /**
+   * Process incoming SMPP submit_sm PDU
+   * Reuses the switching core: destination resolution, sender selection, wallet deduction, routing & supplier dispatch
+   */
+  async processSmppSubmit(params: {
+    smppAccountId: string;
+    customerId: string;
+    sourceAddr: string;
+    destinationAddr: string;
+    messageText: string;
+    registeredDelivery?: number;
+    esmClass?: number;
+    dataCoding?: number;
+    clientIp?: string;
+  }): Promise<{ success: boolean; messageId?: string; errorCode?: number; reason?: string }> {
+    const cleanTo = (params.destinationAddr || "").trim().replace(/[^0-9]/g, "");
+    if (!cleanTo || cleanTo.length < 8) {
+      return {
+        success: false,
+        errorCode: smpp.ESME_RINVDSTADR,
+        reason: "Invalid destination phone number",
+      };
+    }
+
+    const cleanMessage = (params.messageText || "").trim();
+    if (!cleanMessage) {
+      return {
+        success: false,
+        errorCode: smpp.ESME_RINVMSGLEN,
+        reason: "Message payload cannot be empty",
+      };
+    }
+
+    // 1. Verify SMPP Account and Customer status
+    const account = await prisma.customerSmppAccount.findUnique({
+      where: { id: params.smppAccountId },
+      include: {
+        customer: true,
+        destinationPermissions: true,
+        senderIds: true,
+      },
+    });
+
+    if (!account || account.accountStatus !== "ACTIVE" || account.customer.accountStatus !== "ACTIVE") {
+      return {
+        success: false,
+        errorCode: smpp.ESME_RSUBMITFAIL,
+        reason: "SMPP account or customer is inactive/suspended",
+      };
+    }
+
+    if (!account.mtEnabled) {
+      return {
+        success: false,
+        errorCode: smpp.ESME_RNOTALLWD,
+        reason: "Outbound MT messaging is not enabled for this SMPP account",
+      };
+    }
+
+    // 2. Destination Permission Check
+    if (account.destinationPermissions.length > 0) {
+      const isAllowed = account.destinationPermissions.some((perm) => {
+        if (!perm.enabled) return false;
+        if (perm.prefix && cleanTo.startsWith(perm.prefix)) return true;
+        if (cleanTo.startsWith(perm.countryCode)) return true;
+        return false;
+      });
+
+      if (!isAllowed) {
+        return {
+          success: false,
+          errorCode: smpp.ESME_RDSTDENIED,
+          reason: `Destination '${cleanTo}' is not permitted for this SMPP account`,
+        };
+      }
+    }
+
+    // 3. Daily Message Limit Quota Check
+    const today = new Date();
+    today.setUTCHours(0, 0, 0, 0);
+
+    if (account.dailyMessageLimit && account.dailyMessageLimit > 0n) {
+      const todayUsage = await prisma.customerSmppUsage.findUnique({
+        where: {
+          smppAccountId_usageDate: {
+            smppAccountId: account.id,
+            usageDate: today,
+          },
+        },
+      });
+
+      if (todayUsage && BigInt(todayUsage.totalSubmitted) >= account.dailyMessageLimit) {
+        return {
+          success: false,
+          errorCode: smpp.ESME_RTHROTTLED,
+          reason: "Daily SMPP message limit reached",
+        };
+      }
+    }
+
+    // 4. Sender ID Resolution & Authorization
+    const rawSender = (params.sourceAddr || "").trim();
+    if (account.senderIds.length > 0 && rawSender) {
+      const isApproved = account.senderIds.some(
+        (s) => s.senderId.toLowerCase() === rawSender.toLowerCase() && s.status === "APPROVED"
+      );
+      if (!isApproved) {
+        return {
+          success: false,
+          errorCode: smpp.ESME_RINVSRCADR,
+          reason: `Sender ID '${rawSender}' is not authorized for this SMPP account`,
+        };
+      }
+    }
+
+    let effectiveSender = rawSender || account.customer.displayName || "REVOX";
+    let selectedSenderRecordId: string | null = null;
+    let selectedSenderString: string | null = null;
+
+    try {
+      const selection = await senderSelectionEngine.selectSenderId({
+        customerId: account.customerId,
+        destinationNumber: cleanTo,
+        messageCategory: "TRANSACTIONAL",
+        requestedSenderId: rawSender || undefined,
+        isProduction: false,
+      });
+      effectiveSender = selection.selectedSenderId;
+      selectedSenderString = selection.selectedSenderId;
+      selectedSenderRecordId = selection.senderIdRecord?.id || null;
+    } catch (err: any) {
+      if (rawSender && err.statusCode === 400) {
+        return {
+          success: false,
+          errorCode: smpp.ESME_RINVSRCADR,
+          reason: err.message || "Invalid sender ID",
+        };
+      }
+    }
+
+    // 5. Calculate SMS Segments & Encoding
+    const isUnicode = params.dataCoding === 8 || /[^\u0000-\u007F]/.test(cleanMessage);
+    const segmentLength = isUnicode ? 70 : 160;
+    const smsCount = Math.ceil(cleanMessage.length / segmentLength) || 1;
+
+    // 6. Rate Calculation & Customer Wallet Balance Check
+    let matchedPrefix = "DEFAULT";
+    if (cleanTo.startsWith("880")) matchedPrefix = "880";
+    else if (cleanTo.startsWith("977")) matchedPrefix = "977";
+    else if (cleanTo.startsWith("91")) matchedPrefix = "91";
+    else if (cleanTo.startsWith("1")) matchedPrefix = "1";
+
+    const customRate = await prisma.customerRate.findFirst({
+      where: {
+        customerId: account.customerId,
+        prefix: matchedPrefix,
+      },
+    });
+
+    const ratePerSms = customRate ? Number(customRate.rate) : matchedPrefix === "880" ? 0.35 : 0.01;
+    const totalCharge = ratePerSms * smsCount;
+
+    const wallet = await prisma.customerWallet.findUnique({
+      where: { customerId: account.customerId },
+    });
+
+    const currentBalance = wallet ? Number(wallet.balance) : 0;
+    const creditLimit = Number(account.customer.creditLimit || 0);
+    const availableFunds = currentBalance + creditLimit;
+
+    if (totalCharge > 0 && availableFunds < totalCharge && availableFunds <= 0 && creditLimit <= 0) {
+      return {
+        success: false,
+        errorCode: smpp.ESME_RNOTALLWD,
+        reason: `Insufficient wallet balance or credit limit. Required: ${totalCharge}, Available: ${availableFunds}`,
+      };
+    }
+
+    // 7. Generate Internal Unique Message ID
+    const messageId = `REV-MSG-${Date.now().toString(36).toUpperCase()}-${crypto
+      .randomBytes(4)
+      .toString("hex")
+      .toUpperCase()}`;
+
+    // 8. Switching & Carrier Route Selection
+    const destResolution = await destinationResolverService.resolve(cleanTo);
+    const routeSim = await routingEngineService.simulate({
+      destinationNumber: cleanTo,
+      customerId: account.customerId,
+      senderId: effectiveSender,
+      messageCategory: "TRANSACTIONAL",
+      mcc: destResolution.mcc,
+      mnc: destResolution.mnc || undefined,
+    });
+
+    const suppliers = await prisma.supplier.findMany({
+      where: { status: "ACTIVE" },
+      include: {
+        endpoints: true,
+        credentials: { where: { isActive: true }, take: 1 },
+      },
+    });
+
+    let selectedSupplier = suppliers.find((s) => s.id === routeSim.selectedSupplier?.supplierId);
+    if (!selectedSupplier) {
+      selectedSupplier = suppliers.find((s) =>
+        s.supportedDestinations.some((d) => cleanTo.startsWith(d.replace("*", "")))
+      );
+    }
+    if (!selectedSupplier && suppliers.length > 0) {
+      selectedSupplier = suppliers[0];
+    }
+
+    let supplierFacingSender = effectiveSender;
+    if (selectedSupplier?.defaultSenderId) {
+      supplierFacingSender = selectedSupplier.defaultSenderId;
+    }
+
+    // 9. Atomic Transaction: Record CustomerMessage, Deduct Wallet, Update SMPP Usage
+    await prisma.$transaction(async (tx) => {
+      await tx.customerMessage.create({
+        data: {
+          customerId: account.customerId,
+          messageId,
+          recipient: cleanTo,
+          senderId: supplierFacingSender,
+          originalSenderId: rawSender || effectiveSender,
+          selectedSenderId: selectedSenderString || effectiveSender,
+          senderIdRecordId: selectedSenderRecordId,
+          content: cleanMessage,
+          smsCount,
+          encoding: isUnicode ? "UNICODE" : "GSM",
+          status: "ACCEPTED",
+          rate: totalCharge,
+          cost: selectedSupplier ? 0.005 : 0.0,
+          supplierId: selectedSupplier?.id || null,
+          supplierStatus: "QUEUED",
+          routeId: routeSim.selectedRule?.id || null,
+          routeGroupId: routeSim.selectedRouteGroup?.id || null,
+          mcc: destResolution.mcc,
+          mnc: destResolution.mnc || null,
+          operatorName: destResolution.operatorName || null,
+          countryIso: destResolution.countryName || null,
+        },
+      });
+
+      if (wallet && totalCharge > 0 && currentBalance >= totalCharge) {
+        const newBalance = currentBalance - totalCharge;
+        await tx.customerWallet.update({
+          where: { id: wallet.id },
+          data: { balance: newBalance },
+        });
+
+        await tx.customerWalletTransaction.create({
+          data: {
+            customerId: account.customerId,
+            walletId: wallet.id,
+            type: "SMS_DEDUCTION",
+            amount: totalCharge,
+            currency: wallet.currency,
+            balanceBefore: currentBalance,
+            balanceAfter: newBalance,
+            referenceId: messageId,
+            description: `SMPP dispatch to ${cleanTo} (${smsCount} segment)`,
+          },
+        });
+      }
+
+      await tx.customerSmppUsage.upsert({
+        where: {
+          smppAccountId_usageDate: {
+            smppAccountId: account.id,
+            usageDate: today,
+          },
+        },
+        update: {
+          totalSubmitted: { increment: 1 },
+          totalAccepted: { increment: 1 },
+        },
+        create: {
+          smppAccountId: account.id,
+          usageDate: today,
+          totalSubmitted: 1,
+          totalAccepted: 1,
+        },
+      });
+    });
+
+    // 10. Asynchronous Upstream Carrier Dispatch (Non-blocking submit_sm_resp acknowledgment)
+    if (selectedSupplier && selectedSupplier.apiBaseUrl) {
+      const apiBaseUrl = selectedSupplier.apiBaseUrl;
+      const supplierCode = selectedSupplier.code;
+      const supplierMetadata = selectedSupplier.metadata;
+      const supplierId = selectedSupplier.id;
+      const supplierName = selectedSupplier.name;
+      const cred = selectedSupplier.credentials[0];
+      const credentials = {
+        username: cred?.username || undefined,
+        apiKey: cred?.encryptedApiKey ? cred.encryptedApiKey : undefined,
+      };
+      const adapter = getSupplierAdapter(supplierCode, supplierMetadata);
+
+      (async () => {
+        const dispatchStart = Date.now();
+        try {
+          const dispatchRes = await adapter.sendSms(apiBaseUrl, credentials, {
+            to: cleanTo,
+            content: cleanMessage,
+            senderId: supplierFacingSender,
+          });
+
+          const dispatchLatencyMs = Date.now() - dispatchStart;
+          if (dispatchRes.success) {
+            const supMsgId = dispatchRes.supplierMessageId || `SUP-${Date.now()}`;
+            const updatedMsg = await prisma.customerMessage.update({
+              where: { messageId },
+              data: {
+                status: "SUBMITTED",
+                supplierMessageId: supMsgId,
+                supplierStatus: "SUBMITTED_TO_CARRIER",
+              },
+            });
+
+            await prisma.supplierAttempt.create({
+              data: {
+                messageId: updatedMsg.id,
+                supplierId: supplierId,
+                routeId: routeSim.selectedRule?.id || null,
+                routeGroupId: routeSim.selectedRouteGroup?.id || null,
+                attemptNumber: 1,
+                requestPayload: JSON.stringify({ to: cleanTo, sender: supplierFacingSender, segments: smsCount }),
+                responsePayload: JSON.stringify({ supplierMessageId: supMsgId, status: "SUBMITTED_TO_CARRIER" }),
+                statusCode: 200,
+                status: "SUCCESS",
+                supplierMessageId: supMsgId,
+                latencyMs: dispatchLatencyMs,
+                cost: 0.005,
+              },
+            });
+          } else {
+            await prisma.customerMessage.update({
+              where: { messageId },
+              data: {
+                status: "FAILED",
+                supplierStatus: "REJECTED_BY_CARRIER",
+              },
+            });
+          }
+        } catch (err: any) {
+          console.error(`[SMPP] Carrier dispatch error (${supplierName}):`, err.message);
+        }
+      })();
+    }
+
+    return {
+      success: true,
+      messageId,
+    };
+  },
+
+  /**
+   * Dispatch Delivery Receipt (DLR) to active customer SMPP session via deliver_sm
+   */
+  async dispatchDlr(params: {
+    messageId: string;
+    recipient: string;
+    status: "DELIVERED" | "UNDELIVERED" | "EXPIRED" | "FAILED" | "REJECTED";
+    submittedAt?: Date;
+    deliveredAt?: Date;
+    errorCode?: string;
+  }): Promise<boolean> {
+    const msg = await prisma.customerMessage.findUnique({
+      where: { messageId: params.messageId },
+      include: { customer: true },
+    });
+
+    if (!msg) return false;
+
+    const now = params.deliveredAt || new Date();
+    const subDate = params.submittedAt || msg.createdAt;
+
+    const formatSmppDate = (d: Date) => {
+      const yy = String(d.getUTCFullYear()).slice(-2);
+      const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+      const dd = String(d.getUTCDate()).padStart(2, "0");
+      const hh = String(d.getUTCHours()).padStart(2, "0");
+      const min = String(d.getUTCMinutes()).padStart(2, "0");
+      return `${yy}${mm}${dd}${hh}${min}`;
+    };
+
+    const statMap: Record<string, string> = {
+      DELIVERED: "DELIVRD",
+      UNDELIVERED: "UNDELIV",
+      EXPIRED: "EXPIRED",
+      FAILED: "FAILED",
+      REJECTED: "REJECTD",
+    };
+
+    const smppStat = statMap[params.status] || "UNKNOWN";
+    const errCode = params.errorCode || "000";
+    const textSnippet = msg.content.slice(0, 20).replace(/[\r\n]/g, " ");
+
+    const receipt = `id:${params.messageId} sub:001 dlvrd:001 submit date:${formatSmppDate(
+      subDate
+    )} done date:${formatSmppDate(now)} stat:${smppStat} err:${errCode} text:${textSnippet}`;
+
+    const activeSession = smppSessionManager.findDlrSession(msg.customerId);
+    if (!activeSession) {
+      return false;
+    }
+
+    try {
+      activeSession.session.deliver_sm({
+        source_addr: msg.recipient,
+        destination_addr: msg.senderId,
+        esm_class: 0x04,
+        short_message: receipt,
+        receipted_message_id: params.messageId,
+        message_state: params.status === "DELIVERED" ? 2 : 5,
+      });
+
+      const today = new Date();
+      today.setUTCHours(0, 0, 0, 0);
+      await prisma.customerSmppUsage.updateMany({
+        where: {
+          smppAccountId: activeSession.smppAccountId,
+          usageDate: today,
+        },
+        data: {
+          totalDelivered: { increment: params.status === "DELIVERED" ? 1 : 0 },
+          totalFailed: { increment: params.status !== "DELIVERED" ? 1 : 0 },
+        },
+      }).catch(() => {});
+
+      return true;
+    } catch (err: any) {
+      console.error(`[SMPP] Failed to send deliver_sm for message ${params.messageId}:`, err.message);
+      return false;
+    }
   },
 };

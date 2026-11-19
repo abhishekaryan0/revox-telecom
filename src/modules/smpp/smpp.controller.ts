@@ -58,7 +58,7 @@ export const smppController = {
   },
 
   async getServerStatus(_req: Request, res: Response) {
-    const result = smppService.getServerStatus();
+    const result = await smppService.getServerStatus();
     sendSuccess(res, result, "SMPP server status retrieved");
   },
 };

@@ -10,8 +10,10 @@
   },
   "scripts": {
     "dev": "tsx watch src/server.ts",
+    "dev:smpp": "tsx watch src/smpp-daemon.ts",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
+    "start:smpp": "node dist/smpp-daemon.js",
     "typecheck": "tsc --noEmit",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
@@ -34,6 +36,7 @@
     "jsonwebtoken": "^9.0.3",
     "morgan": "^1.12.1",
     "pg": "^8.23.1",
+    "smpp": "^0.6.0-rc.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {

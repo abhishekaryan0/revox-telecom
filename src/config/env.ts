@@ -12,6 +12,8 @@ const envSchema = z.object({
   REFRESH_TOKEN_EXPIRES_IN: z.string().default("7d"),
   COOKIE_SECRET: z.string().min(16).default("revox_telecom_cookie_secret_key_2026"),
   SUPPLIER_ENCRYPTION_KEY: z.string().min(16).default("revox_supplier_aes256_secret_key_32bytes_long!"),
+  SMPP_PORT: z.coerce.number().int().positive().default(2775),
+  SMPP_HOST: z.string().default("0.0.0.0"),
 });
 
 const parsed = envSchema.safeParse(process.env);
