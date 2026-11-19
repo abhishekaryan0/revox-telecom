@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from "express";
+import { prisma } from "../../lib/prisma.js";
 import { routingEngineService } from "./routing-engine.service.js";
 import { routeGroupService } from "./route-group.service.js";
 import { failoverService } from "./failover.service.js";
@@ -136,7 +137,7 @@ export const switchingController = {
   async updateRouteGroupMember(req: Request, res: Response, next: NextFunction) {
     try {
       const data = await routeGroupService.updateMember(
-        String(req.params.id),
+        String(req.params.id || ""),
         String(req.params.memberId),
         req.body
       );
@@ -149,7 +150,7 @@ export const switchingController = {
   async deleteRouteGroupMember(req: Request, res: Response, next: NextFunction) {
     try {
       const data = await routeGroupService.deleteMember(
-        String(req.params.id),
+        String(req.params.id || ""),
         String(req.params.memberId)
       );
       res.json({ success: true, message: "Supplier removed from route group", data });
@@ -162,7 +163,7 @@ export const switchingController = {
     try {
       const { enabled } = req.body;
       const data = await routeGroupService.toggleMemberStatus(
-        String(req.params.id),
+        String(req.params.id || ""),
         String(req.params.memberId),
         Boolean(enabled)
       );
@@ -174,11 +175,21 @@ export const switchingController = {
 
   async shiftMemberPriority(req: Request, res: Response, next: NextFunction) {
     try {
-      const { priority } = req.body;
+      const { priority, direction } = req.body;
+      const memberId = String(req.params.memberId);
+      let newPriority = Number(priority);
+
+      if (isNaN(newPriority) && direction) {
+        const member = await prisma.routeGroupMember.findUnique({ where: { id: memberId } });
+        const cur = member?.priorityOrder || 1;
+        newPriority = direction === "UP" ? Math.max(1, cur - 1) : cur + 1;
+      }
+      if (isNaN(newPriority)) newPriority = 1;
+
       const data = await routeGroupService.shiftPriority(
-        String(req.params.id),
-        String(req.params.memberId),
-        Number(priority)
+        String(req.params.id || ""),
+        memberId,
+        newPriority
       );
       res.json({ success: true, message: "Priority updated", data });
     } catch (err) {

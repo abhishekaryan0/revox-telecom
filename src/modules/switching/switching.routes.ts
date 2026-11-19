@@ -31,6 +31,13 @@ routeGroupRouter.patch("/:id/members/:memberId/status", switchingController.togg
 routeGroupRouter.patch("/:id/members/:memberId/priority", switchingController.shiftMemberPriority);
 routeGroupRouter.post("/:id/simulate", switchingController.simulateRouteGroup);
 
+// Direct member routes (convenience endpoints used by frontend)
+routeGroupRouter.put("/members/:memberId", switchingController.updateRouteGroupMember);
+routeGroupRouter.delete("/members/:memberId", switchingController.deleteRouteGroupMember);
+routeGroupRouter.patch("/members/:memberId/toggle", switchingController.toggleMemberStatus);
+routeGroupRouter.patch("/members/:memberId/status", switchingController.toggleMemberStatus);
+routeGroupRouter.patch("/members/:memberId/priority", switchingController.shiftMemberPriority);
+
 // 3. FAILOVER ROUTER (/api/v1/failover)
 export const failoverRouter = Router();
 failoverRouter.use(...guard);
