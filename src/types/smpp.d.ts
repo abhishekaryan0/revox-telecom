@@ -111,6 +111,10 @@ declare module "smpp" {
   export const ESME_RTHROTTLED = 0x00000058;
   export const ESME_RDELIVERYFAILURE = 0x000000FE;
   export const ESME_RUNKNOWNERR = 0x000000FF;
+  export const ESME_RSERTYPUNAUTH = 0x00000100;
+  export const ESME_RPROHIBITED = 0x00000101;
+  export const ESME_RSERTYPUNAVAIL = 0x00000102;
+  export const ESME_RSERTYPDENIED = 0x00000103;
 
   export const errors: Record<string, number>;
   export const encodings: Record<string, any>;

@@ -203,6 +203,53 @@ export class SenderIdSelectionEngine {
             reason: `Explicitly requested authorized sender identity: ${match.senderId}`,
           };
         }
+
+        // If requested sender is a valid numeric MSISDN / phone number CLI, allow it if not blocked
+        const cleanReq = context.requestedSenderId.trim();
+        const isNum = /^\+?[0-9]{3,16}$/.test(cleanReq);
+        if (isNum) {
+          const blocked = await prisma.senderId.findFirst({
+            where: {
+              senderId: { equals: cleanReq, mode: "insensitive" },
+              OR: [
+                { operationalStatus: "SUSPENDED" },
+                { approvalStatus: "REJECTED" },
+                { approvalStatus: "SUSPENDED" },
+              ],
+              deletedAt: null,
+            },
+          });
+
+          if (!blocked) {
+            return {
+              selectedSenderId: cleanReq,
+              senderIdRecord: {
+                id: "dynamic-numeric-cli",
+                senderId: cleanReq,
+                displayName: cleanReq,
+                senderType: "NUMERIC",
+                countryCode: derivedCountry,
+                messageCategory: context.messageCategory || "OTHER",
+                approvalStatus: "APPROVED",
+                operationalStatus: "ACTIVE",
+                isTest: false,
+                isProductionEligible: true,
+                registrationReference: null,
+                description: "Dynamic Numeric Originator CLI",
+                approvalDate: new Date(),
+                expiryDate: null,
+                internalNotes: null,
+                createdBy: null,
+                createdAt: new Date(),
+                updatedAt: new Date(),
+                deletedAt: null,
+              } as any,
+              policyUsed: null,
+              strategyUsed: "DYNAMIC_WHOLESALE",
+              reason: `Accepted valid dynamic numeric originator CLI: ${cleanReq}`,
+            };
+          }
+        }
       }
 
       // Default to first eligible directly assigned sender ID
@@ -267,11 +314,92 @@ export class SenderIdSelectionEngine {
       }
     }
 
-    // If client requested an identity that failed eligibility check
+    // 4. If customer has NO directly assigned sender ID restrictions and no active policy,
+    // allow valid dynamic wholesale sender IDs (alphanumeric 1-16 chars or numeric 3-16 digits)
     if (context.requestedSenderId) {
+      const cleanReq = context.requestedSenderId.trim();
+      const isNum = /^\+?[0-9]{3,16}$/.test(cleanReq);
+      const isAlpha = /^[A-Za-z0-9 _.-]{1,16}$/.test(cleanReq);
+
+      if (directAssignments.length === 0 && (isNum || isAlpha)) {
+        // Ensure identity is not suspended or blacklisted
+        const blocked = await prisma.senderId.findFirst({
+          where: {
+            senderId: { equals: cleanReq, mode: "insensitive" },
+            OR: [
+              { operationalStatus: "SUSPENDED" },
+              { approvalStatus: "REJECTED" },
+              { approvalStatus: "SUSPENDED" },
+            ],
+            deletedAt: null,
+          },
+        });
+
+        if (!blocked) {
+          return {
+            selectedSenderId: cleanReq,
+            senderIdRecord: {
+              id: "dynamic-wholesale",
+              senderId: cleanReq,
+              displayName: cleanReq,
+              senderType: isNum ? "NUMERIC" : "ALPHANUMERIC",
+              countryCode: derivedCountry,
+              messageCategory: context.messageCategory || "OTHER",
+              approvalStatus: "APPROVED",
+              operationalStatus: "ACTIVE",
+              isTest: false,
+              isProductionEligible: true,
+              registrationReference: null,
+              description: "Dynamic Wholesale Sender Identity",
+              approvalDate: new Date(),
+              expiryDate: null,
+              internalNotes: null,
+              createdBy: null,
+              createdAt: new Date(),
+              updatedAt: new Date(),
+              deletedAt: null,
+            } as any,
+            policyUsed: null,
+            strategyUsed: "DYNAMIC_WHOLESALE",
+            reason: `Accepted valid dynamic wholesale sender identity: ${cleanReq}`,
+          };
+        }
+      }
+
       throw ApiError.badRequest(
         `Requested sender ID '${context.requestedSenderId}' is not authorized, inactive, or not approved for destination country ${derivedCountry}.`
       );
+    }
+
+    // If no specific sender was requested and customer has no direct assignments, fall back to REVOX default
+    if (directAssignments.length === 0) {
+      return {
+        selectedSenderId: "REVOX",
+        senderIdRecord: {
+          id: "default-wholesale",
+          senderId: "REVOX",
+          displayName: "REVOX",
+          senderType: "ALPHANUMERIC",
+          countryCode: "GLOBAL",
+          messageCategory: "OTHER",
+          approvalStatus: "APPROVED",
+          operationalStatus: "ACTIVE",
+          isTest: false,
+          isProductionEligible: true,
+          registrationReference: null,
+          description: "Default Wholesale System Sender ID",
+          approvalDate: new Date(),
+          expiryDate: null,
+          internalNotes: null,
+          createdBy: null,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          deletedAt: null,
+        } as any,
+        policyUsed: null,
+        strategyUsed: "SYSTEM_DEFAULT",
+        reason: "Applied default wholesale platform sender ID: REVOX",
+      };
     }
 
     throw ApiError.badRequest(

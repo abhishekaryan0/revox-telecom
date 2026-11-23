@@ -347,6 +347,80 @@ async function main() {
     });
 
     // -------------------------------------------------------------
+    // TEST 6b: submit_sm with Numeric MSISDN Sender (EIMS Gateway Style)
+    // -------------------------------------------------------------
+    testsTotal++;
+    console.log("\n[TEST 6b] Testing submit_sm with Numeric MSISDN Sender (EIMS Style)...");
+    await new Promise<void>((resolve, reject) => {
+      activeClient.submit_sm(
+        {
+          source_addr: "8801700000000",
+          source_addr_ton: 1, // International
+          destination_addr: "8801700000001",
+          dest_addr_ton: 1,
+          short_message: "Numeric originator SMS test from GSM gateway",
+        },
+        (pdu) => {
+          if (pdu.command_status === smpp.ESME_ROK && pdu.message_id) {
+            console.log(` -> PASSED: Numeric sender accepted! Assigned ID: ${pdu.message_id}`);
+            testsPassed++;
+            resolve();
+          } else {
+            reject(new Error(`Expected ESME_ROK but got 0x${pdu.command_status.toString(16)}`));
+          }
+        }
+      );
+    });
+
+    // -------------------------------------------------------------
+    // TEST 6c: Reject submit_sm with Invalid Destination Phone
+    // -------------------------------------------------------------
+    testsTotal++;
+    console.log("\n[TEST 6c] Testing submit_sm rejection with invalid destination phone...");
+    await new Promise<void>((resolve, reject) => {
+      activeClient.submit_sm(
+        {
+          source_addr: "REVOX",
+          destination_addr: "123", // too short
+          short_message: "Short destination test",
+        },
+        (pdu) => {
+          if (pdu.command_status === smpp.ESME_RINVDSTADR) {
+            console.log(` -> PASSED: Invalid destination rejected with ESME_RINVDSTADR (0x0B)`);
+            testsPassed++;
+            resolve();
+          } else {
+            reject(new Error(`Expected ESME_RINVDSTADR (0x0B) but got 0x${pdu.command_status.toString(16)}`));
+          }
+        }
+      );
+    });
+
+    // -------------------------------------------------------------
+    // TEST 6d: Reject submit_sm with Malformed Sender ID
+    // -------------------------------------------------------------
+    testsTotal++;
+    console.log("\n[TEST 6d] Testing submit_sm rejection with malformed sender ID...");
+    await new Promise<void>((resolve, reject) => {
+      activeClient.submit_sm(
+        {
+          source_addr: "THIS_SENDER_IS_WAY_TOO_LONG_FOR_SMPP",
+          destination_addr: "8801700000001",
+          short_message: "Malformed sender test",
+        },
+        (pdu) => {
+          if (pdu.command_status === smpp.ESME_RINVSRCADR) {
+            console.log(` -> PASSED: Malformed sender rejected with ESME_RINVSRCADR (0x0A / 10)`);
+            testsPassed++;
+            resolve();
+          } else {
+            reject(new Error(`Expected ESME_RINVSRCADR (0x0A / 10) but got 0x${pdu.command_status.toString(16)}`));
+          }
+        }
+      );
+    });
+
+    // -------------------------------------------------------------
     // TEST 7: DLR Delivery via deliver_sm
     // -------------------------------------------------------------
     testsTotal++;

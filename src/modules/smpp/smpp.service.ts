@@ -858,14 +858,21 @@ export const smppService = {
     customerId: string;
     sourceAddr: string;
     destinationAddr: string;
+    sourceAddrTon?: number;
+    sourceAddrNpi?: number;
+    destAddrTon?: number;
+    destAddrNpi?: number;
     messageText: string;
     registeredDelivery?: number;
     esmClass?: number;
     dataCoding?: number;
     clientIp?: string;
   }): Promise<{ success: boolean; messageId?: string; errorCode?: number; reason?: string }> {
+    const correlationId = `REV-SUB-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+
     const cleanTo = (params.destinationAddr || "").trim().replace(/[^0-9]/g, "");
     if (!cleanTo || cleanTo.length < 8) {
+      console.warn(`[SMPP][${correlationId}] Invalid destination: '${params.destinationAddr}'`);
       return {
         success: false,
         errorCode: smpp.ESME_RINVDSTADR,
@@ -875,6 +882,7 @@ export const smppService = {
 
     const cleanMessage = (params.messageText || "").trim();
     if (!cleanMessage) {
+      console.warn(`[SMPP][${correlationId}] Empty message payload rejected for destination ${cleanTo}`);
       return {
         success: false,
         errorCode: smpp.ESME_RINVMSGLEN,
@@ -893,6 +901,7 @@ export const smppService = {
     });
 
     if (!account || account.accountStatus !== "ACTIVE" || account.customer.accountStatus !== "ACTIVE") {
+      console.warn(`[SMPP][${correlationId}] Account/Customer inactive: account=${account?.systemId} status=${account?.accountStatus} custStatus=${account?.customer?.accountStatus}`);
       return {
         success: false,
         errorCode: smpp.ESME_RSUBMITFAIL,
@@ -901,9 +910,10 @@ export const smppService = {
     }
 
     if (!account.mtEnabled) {
+      console.warn(`[SMPP][${correlationId}] Outbound MT disabled for account=${account.systemId}`);
       return {
         success: false,
-        errorCode: smpp.ESME_RNOTALLWD,
+        errorCode: smpp.ESME_RSERTYPUNAUTH,
         reason: "Outbound MT messaging is not enabled for this SMPP account",
       };
     }
@@ -918,9 +928,10 @@ export const smppService = {
       });
 
       if (!isAllowed) {
+        console.warn(`[SMPP][${correlationId}] Destination ${cleanTo} not permitted for account=${account.systemId}`);
         return {
           success: false,
-          errorCode: smpp.ESME_RDSTDENIED,
+          errorCode: smpp.ESME_RINVDSTADR,
           reason: `Destination '${cleanTo}' is not permitted for this SMPP account`,
         };
       }
@@ -951,43 +962,201 @@ export const smppService = {
 
     // 4. Sender ID Resolution & Authorization
     const rawSender = (params.sourceAddr || "").trim();
-    if (account.senderIds.length > 0 && rawSender) {
-      const isApproved = account.senderIds.some(
-        (s) => s.senderId.toLowerCase() === rawSender.toLowerCase() && s.status === "APPROVED"
-      );
-      if (!isApproved) {
+
+    // Check sender format validity if provided (alphanumeric 1-16 chars or numeric digits 3-16 chars)
+    const isNumeric = rawSender.length > 0 && /^\+?[0-9]{3,16}$/.test(rawSender);
+    const isAlphanumeric = rawSender.length > 0 && /^[A-Za-z0-9 _.-]{1,16}$/.test(rawSender);
+
+    if (rawSender && !isNumeric && !isAlphanumeric) {
+      console.warn(`[SMPP][${correlationId}] Malformed sender ID rejected: '${rawSender}'`);
+      return {
+        success: false,
+        errorCode: smpp.ESME_RINVSRCADR, // 0x0A (10)
+        reason: `Sender ID '${rawSender}' format is invalid (must be 1-16 alphanumeric characters or 3-16 digits)`,
+      };
+    }
+
+    // A. Check account-level explicit sender ID whitelist (if CustomerSmppSenderId configured)
+    if (account.senderIds && account.senderIds.length > 0) {
+      if (!rawSender) {
+        console.warn(`[SMPP][${correlationId}] Empty source address rejected: account ${account.systemId} requires approved sender ID`);
         return {
           success: false,
-          errorCode: smpp.ESME_RINVSRCADR,
+          errorCode: smpp.ESME_RINVSRCADR, // 10
+          reason: "Source address is required when SMPP account has restricted allowed sender IDs",
+        };
+      }
+
+      const cleanReq = rawSender.toUpperCase();
+      const cleanReqDigits = rawSender.replace(/[^0-9]/g, "");
+
+      const isApprovedOnAccount = account.senderIds.some((s) => {
+        if (s.status !== "APPROVED") return false;
+        const cleanApproved = s.senderId.trim().toUpperCase();
+        if (cleanApproved === cleanReq) return true;
+        const approvedDigits = cleanApproved.replace(/[^0-9]/g, "");
+        if (cleanReqDigits && approvedDigits && approvedDigits === cleanReqDigits) return true;
+        return false;
+      });
+
+      if (!isApprovedOnAccount) {
+        console.warn(`[SMPP][${correlationId}] Sender ID '${rawSender}' not authorized on account ${account.systemId}`);
+        return {
+          success: false,
+          errorCode: smpp.ESME_RINVSRCADR, // 10
           reason: `Sender ID '${rawSender}' is not authorized for this SMPP account`,
         };
       }
     }
 
-    let effectiveSender = rawSender || account.customer.displayName || "REVOX";
+    // B. Check customer-level assigned sender IDs (SenderIdCustomerAssignment)
+    const customerAssignments = await prisma.senderIdCustomerAssignment.findMany({
+      where: {
+        customerId: account.customerId,
+        assignmentStatus: "ACTIVE",
+      },
+      include: {
+        senderId: true,
+      },
+    });
+
+    let effectiveSender = rawSender;
     let selectedSenderRecordId: string | null = null;
     let selectedSenderString: string | null = null;
 
-    try {
-      const selection = await senderSelectionEngine.selectSenderId({
-        customerId: account.customerId,
-        destinationNumber: cleanTo,
-        messageCategory: "TRANSACTIONAL",
-        requestedSenderId: rawSender || undefined,
-        isProduction: false,
-      });
-      effectiveSender = selection.selectedSenderId;
-      selectedSenderString = selection.selectedSenderId;
-      selectedSenderRecordId = selection.senderIdRecord?.id || null;
-    } catch (err: any) {
-      if (rawSender && err.statusCode === 400) {
-        return {
-          success: false,
-          errorCode: smpp.ESME_RINVSRCADR,
-          reason: err.message || "Invalid sender ID",
-        };
+    if (customerAssignments.length > 0) {
+      // Customer has specific registered & approved sender IDs
+      if (rawSender) {
+        const cleanReq = rawSender.toUpperCase();
+        const cleanReqDigits = rawSender.replace(/[^0-9]/g, "");
+
+        const matchedAssignment = customerAssignments.find((a) => {
+          const sid = a.senderId;
+          if (sid.deletedAt !== null) return false;
+          if (sid.operationalStatus !== "ACTIVE" || sid.approvalStatus !== "APPROVED") return false;
+          if (sid.expiryDate && new Date(sid.expiryDate).getTime() < Date.now()) return false;
+
+          const cleanAssigned = sid.senderId.trim().toUpperCase();
+          if (cleanAssigned === cleanReq) return true;
+          const assignedDigits = cleanAssigned.replace(/[^0-9]/g, "");
+          if (cleanReqDigits && assignedDigits && assignedDigits === cleanReqDigits) return true;
+          return false;
+        });
+
+        if (matchedAssignment) {
+          effectiveSender = matchedAssignment.senderId.senderId;
+          selectedSenderString = matchedAssignment.senderId.senderId;
+          selectedSenderRecordId = matchedAssignment.senderId.id;
+        } else {
+          // Check shared platform pool (unassigned to any specific customer)
+          const platformSender = await prisma.senderId.findFirst({
+            where: {
+              senderId: { equals: rawSender, mode: "insensitive" },
+              operationalStatus: "ACTIVE",
+              approvalStatus: "APPROVED",
+              deletedAt: null,
+              customerAssignments: { none: {} },
+            },
+          });
+
+          if (platformSender) {
+            effectiveSender = platformSender.senderId;
+            selectedSenderString = platformSender.senderId;
+            selectedSenderRecordId = platformSender.id;
+          } else if (isNumeric || params.sourceAddrTon === 1 || params.sourceAddrTon === 2) {
+            // Check if this numeric CLI is suspended/blacklisted
+            const blockedSender = await prisma.senderId.findFirst({
+              where: {
+                senderId: { equals: rawSender, mode: "insensitive" },
+                OR: [
+                  { operationalStatus: "SUSPENDED" },
+                  { approvalStatus: "REJECTED" },
+                  { approvalStatus: "SUSPENDED" },
+                ],
+                deletedAt: null,
+              },
+            });
+
+            if (blockedSender) {
+              console.warn(`[SMPP][${correlationId}] Numeric sender ID '${rawSender}' is suspended/blocked`);
+              return {
+                success: false,
+                errorCode: smpp.ESME_RINVSRCADR,
+                reason: `Sender ID '${rawSender}' is suspended or blocked`,
+              };
+            }
+
+            // Valid numeric CLI (MSISDN / E.164 phone number) permitted for wholesale switching
+            effectiveSender = rawSender;
+            selectedSenderString = rawSender;
+          } else {
+            console.warn(`[SMPP][${correlationId}] Sender ID '${rawSender}' not authorized for customer ${account.customer.displayName}`);
+            return {
+              success: false,
+              errorCode: smpp.ESME_RINVSRCADR, // 10
+              reason: `Sender ID '${rawSender}' is not authorized or approved for this customer`,
+            };
+          }
+        }
+      } else {
+        // No sender requested; default to first eligible assigned sender ID
+        const firstEligible = customerAssignments.find(
+          (a) => a.senderId.operationalStatus === "ACTIVE" && a.senderId.approvalStatus === "APPROVED"
+        );
+        if (firstEligible) {
+          effectiveSender = firstEligible.senderId.senderId;
+          selectedSenderString = firstEligible.senderId.senderId;
+          selectedSenderRecordId = firstEligible.senderId.id;
+        }
+      }
+    } else {
+      // Customer has NO explicit assigned sender IDs restriction (open wholesale ingress)
+      // Verify that rawSender (if provided) is not suspended or blacklisted
+      if (rawSender) {
+        const blockedSender = await prisma.senderId.findFirst({
+          where: {
+            senderId: { equals: rawSender, mode: "insensitive" },
+            OR: [
+              { operationalStatus: "SUSPENDED" },
+              { approvalStatus: "REJECTED" },
+              { approvalStatus: "SUSPENDED" },
+            ],
+            deletedAt: null,
+          },
+        });
+
+        if (blockedSender) {
+          console.warn(`[SMPP][${correlationId}] Sender ID '${rawSender}' is suspended or rejected`);
+          return {
+            success: false,
+            errorCode: smpp.ESME_RINVSRCADR, // 10
+            reason: `Sender ID '${rawSender}' is suspended or rejected`,
+          };
+        }
+
+        // Try to match a known sender record if exists
+        const knownSender = await prisma.senderId.findFirst({
+          where: {
+            senderId: { equals: rawSender, mode: "insensitive" },
+            operationalStatus: "ACTIVE",
+            approvalStatus: "APPROVED",
+            deletedAt: null,
+          },
+        });
+        if (knownSender) {
+          selectedSenderRecordId = knownSender.id;
+          selectedSenderString = knownSender.senderId;
+        }
+        effectiveSender = rawSender;
       }
     }
+
+    // Final fallback if effectiveSender is still empty
+    if (!effectiveSender) {
+      effectiveSender = account.customer.displayName || "REVOX";
+    }
+
+    console.log(`[SMPP][${correlationId}] Sender ID resolved: requested='${rawSender}' -> effective='${effectiveSender}'`);
 
     // 5. Calculate SMS Segments & Encoding
     const isUnicode = params.dataCoding === 8 || /[^\u0000-\u007F]/.test(cleanMessage);
@@ -1019,11 +1188,12 @@ export const smppService = {
     const creditLimit = Number(account.customer.creditLimit || 0);
     const availableFunds = currentBalance + creditLimit;
 
-    if (totalCharge > 0 && availableFunds < totalCharge && availableFunds <= 0 && creditLimit <= 0) {
+    if (totalCharge > 0 && availableFunds < totalCharge) {
+      console.warn(`[SMPP][${correlationId}] Insufficient balance: required=${totalCharge.toFixed(4)}, available=${availableFunds.toFixed(4)}`);
       return {
         success: false,
-        errorCode: smpp.ESME_RNOTALLWD,
-        reason: `Insufficient wallet balance or credit limit. Required: ${totalCharge}, Available: ${availableFunds}`,
+        errorCode: smpp.ESME_RPROHIBITED, // 0x101 (257) - Insufficient funds/prohibited
+        reason: `Insufficient wallet balance or credit limit. Required: ${totalCharge.toFixed(4)}, Available: ${availableFunds.toFixed(4)}`,
       };
     }
 
@@ -1095,7 +1265,7 @@ export const smppService = {
         },
       });
 
-      if (wallet && totalCharge > 0 && currentBalance >= totalCharge) {
+      if (wallet && totalCharge > 0 && availableFunds >= totalCharge) {
         const newBalance = currentBalance - totalCharge;
         await tx.customerWallet.update({
           where: { id: wallet.id },
@@ -1112,7 +1282,7 @@ export const smppService = {
             balanceBefore: currentBalance,
             balanceAfter: newBalance,
             referenceId: messageId,
-            description: `SMPP dispatch to ${cleanTo} (${smsCount} segment)`,
+            description: `SMPP dispatch to ${cleanTo} (${smsCount} segment${smsCount > 1 ? "s" : ""})`,
           },
         });
       }

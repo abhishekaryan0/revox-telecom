@@ -12,7 +12,8 @@ console.log("====================================================");
 
 const server = smpp.createServer((session) => {
   const socket = (session as any).socket;
-  const remoteIp = session.remoteAddress || socket?.remoteAddress || "127.0.0.1";
+  const rawIp = session.remoteAddress || socket?.remoteAddress || "127.0.0.1";
+  const remoteIp = rawIp.startsWith("::ffff:") ? rawIp.replace("::ffff:", "") : rawIp;
   console.log(`[SMPP] Inbound TCP connection received from ${remoteIp}`);
   attachSessionHandlers(session);
 });
