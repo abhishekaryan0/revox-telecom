@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { prisma } from "../../lib/prisma.js";
 import { ApiError } from "../../utils/api-error.js";
+import { decryptCredential } from "../../utils/crypto.js";
 import { getSupplierAdapter } from "../supplier/adapters/adapter.factory.js";
 import { senderSelectionEngine } from "../sender-id/sender-id-selection.engine.js";
 import { senderIdService } from "../sender-id/sender-id.service.js";
@@ -145,9 +146,33 @@ export const smsService = {
     if (selectedSupplier && selectedSupplier.apiBaseUrl) {
       const adapter = getSupplierAdapter(selectedSupplier.code, selectedSupplier.metadata);
       const cred = selectedSupplier.credentials[0];
+
+      let apiKey: string | undefined = undefined;
+      if (cred?.encryptedApiKey && cred.iv && cred.authTag) {
+        try {
+          apiKey = decryptCredential(cred.encryptedApiKey, cred.iv, cred.authTag);
+        } catch {
+          apiKey = cred.encryptedApiKey;
+        }
+      } else if (cred?.encryptedApiKey) {
+        apiKey = cred.encryptedApiKey;
+      }
+
+      let password: string | undefined = undefined;
+      if (cred?.encryptedPassword && cred.iv && cred.authTag) {
+        try {
+          password = decryptCredential(cred.encryptedPassword, cred.iv, cred.authTag);
+        } catch {
+          password = cred.encryptedPassword;
+        }
+      } else if (cred?.encryptedPassword) {
+        password = cred.encryptedPassword;
+      }
+
       const credentials = {
         username: cred?.username || undefined,
-        apiKey: cred?.encryptedApiKey ? cred.encryptedApiKey : undefined,
+        apiKey,
+        password,
       };
 
       const dispatchStart = Date.now();
