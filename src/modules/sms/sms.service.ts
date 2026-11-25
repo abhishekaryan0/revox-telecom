@@ -6,13 +6,24 @@ import { getSupplierAdapter } from "../supplier/adapters/adapter.factory.js";
 import { senderSelectionEngine } from "../sender-id/sender-id-selection.engine.js";
 import { senderIdService } from "../sender-id/sender-id.service.js";
 import { destinationResolverService } from "../switching/destination-resolver.service.js";
-import { routingEngineService } from "../switching/routing-engine.service.js";
+import {
+  routingEngineService,
+  NetworkMetadataSource,
+  NetworkMetadataStatus,
+} from "../switching/routing-engine.service.js";
 
 interface SendSmsRequest {
   to: string;
   sender?: string;
   message: string;
   messageCategory?: any;
+  networkMetadata?: {
+    mcc?: string | null;
+    mnc?: string | null;
+    operatorName?: string | null;
+    metadataSource?: NetworkMetadataSource;
+    metadataStatus?: NetworkMetadataStatus;
+  };
 }
 
 export const smsService = {
@@ -102,12 +113,17 @@ export const smsService = {
     // 5. Destination Resolution & Switching Route Selection
     const destResolution = await destinationResolverService.resolve(cleanTo);
     const routeSim = await routingEngineService.simulate({
+      messageId,
       destinationNumber: cleanTo,
       customerId: customer.id,
       senderId: effectiveSender,
       messageCategory: payload.messageCategory || "OTHER",
-      mcc: destResolution.mcc,
-      mnc: destResolution.mnc || undefined,
+      mcc: payload.networkMetadata?.mcc ?? null,
+      mnc: payload.networkMetadata?.mnc ?? null,
+      operatorName: payload.networkMetadata?.operatorName ?? null,
+      metadataSource:
+        payload.networkMetadata?.metadataSource ?? (destResolution.prefixMatched ? "PREFIX_ESTIMATE" : "NONE"),
+      metadataStatus: payload.networkMetadata?.metadataStatus ?? "PREFIX_ESTIMATE",
     });
 
     const suppliers = await prisma.supplier.findMany({

@@ -33,7 +33,12 @@ export const switchingController = {
 
   async createRule(req: Request, res: Response, next: NextFunction) {
     try {
-      const data = await routingEngineService.create(req.body);
+      const auditContext = {
+        userId: (req as any).user?.userId || (req as any).user?.id,
+        ipAddress: req.ip,
+        userAgent: req.get("user-agent"),
+      };
+      const data = await routingEngineService.create(req.body, auditContext);
       res.status(201).json({ success: true, message: "Routing rule created successfully", data });
     } catch (err) {
       next(err);
@@ -42,7 +47,12 @@ export const switchingController = {
 
   async updateRule(req: Request, res: Response, next: NextFunction) {
     try {
-      const data = await routingEngineService.update(String(req.params.id), req.body);
+      const auditContext = {
+        userId: (req as any).user?.userId || (req as any).user?.id,
+        ipAddress: req.ip,
+        userAgent: req.get("user-agent"),
+      };
+      const data = await routingEngineService.update(String(req.params.id), req.body, auditContext);
       res.json({ success: true, message: "Routing rule updated successfully", data });
     } catch (err) {
       next(err);
@@ -51,8 +61,31 @@ export const switchingController = {
 
   async deleteRule(req: Request, res: Response, next: NextFunction) {
     try {
-      const data = await routingEngineService.delete(String(req.params.id));
+      const auditContext = {
+        userId: (req as any).user?.userId || (req as any).user?.id,
+        ipAddress: req.ip,
+        userAgent: req.get("user-agent"),
+      };
+      const data = await routingEngineService.delete(String(req.params.id), auditContext);
       res.json({ success: true, message: "Routing rule deleted", data });
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async deleteRuleCondition(req: Request, res: Response, next: NextFunction) {
+    try {
+      const auditContext = {
+        userId: (req as any).user?.userId || (req as any).user?.id,
+        ipAddress: req.ip,
+        userAgent: req.get("user-agent"),
+      };
+      const data = await routingEngineService.deleteCondition(
+        String(req.params.id),
+        String(req.params.conditionId),
+        auditContext
+      );
+      res.json({ success: true, message: "Routing condition deleted", data });
     } catch (err) {
       next(err);
     }
@@ -61,8 +94,13 @@ export const switchingController = {
   async toggleRuleStatus(req: Request, res: Response, next: NextFunction) {
     try {
       const { status } = req.body;
-      const data = await routingEngineService.toggleStatus(String(req.params.id), status);
-      res.json({ success: true, message: `Routing rule ${status.toLowerCase()}`, data });
+      const auditContext = {
+        userId: (req as any).user?.userId || (req as any).user?.id,
+        ipAddress: req.ip,
+        userAgent: req.get("user-agent"),
+      };
+      const data = await routingEngineService.toggleStatus(String(req.params.id), status, auditContext);
+      res.json({ success: true, message: `Routing rule ${String(data.status).toLowerCase()}`, data });
     } catch (err) {
       next(err);
     }
@@ -70,7 +108,13 @@ export const switchingController = {
 
   async simulateRoute(req: Request, res: Response, next: NextFunction) {
     try {
-      const data = await routingEngineService.simulate(req.body);
+      const hasManualMcc = Boolean(req.body?.mcc && String(req.body.mcc).trim());
+      const data = await routingEngineService.simulate({
+        ...req.body,
+        isSimulation: true,
+        metadataSource: hasManualMcc ? req.body.metadataSource || "SIMULATOR_MANUAL" : req.body.metadataSource,
+        metadataStatus: hasManualMcc ? "SIMULATED" : req.body.metadataStatus,
+      });
       res.json({ success: true, message: "Route simulation evaluated", data });
     } catch (err) {
       next(err);

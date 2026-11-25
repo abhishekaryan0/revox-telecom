@@ -8,7 +8,11 @@ import { ipWhitelistService } from "../ip-whitelist/ip-whitelist.service.js";
 import { CreateSmppAccountInput, UpdateSmppAccountInput } from "./smpp.schema.js";
 import { senderSelectionEngine } from "../sender-id/sender-id-selection.engine.js";
 import { destinationResolverService } from "../switching/destination-resolver.service.js";
-import { routingEngineService } from "../switching/routing-engine.service.js";
+import {
+  routingEngineService,
+  NetworkMetadataSource,
+  NetworkMetadataStatus,
+} from "../switching/routing-engine.service.js";
 import { getSupplierAdapter } from "../supplier/adapters/adapter.factory.js";
 import { smppSessionManager } from "./smpp-session.manager.js";
 import { env } from "../../config/env.js";
@@ -868,6 +872,13 @@ export const smppService = {
     esmClass?: number;
     dataCoding?: number;
     clientIp?: string;
+    networkMetadata?: {
+      mcc?: string | null;
+      mnc?: string | null;
+      operatorName?: string | null;
+      metadataSource?: NetworkMetadataSource;
+      metadataStatus?: NetworkMetadataStatus;
+    };
   }): Promise<{ success: boolean; messageId?: string; errorCode?: number; reason?: string }> {
     const correlationId = `REV-SUB-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
 
@@ -1207,12 +1218,16 @@ export const smppService = {
     // 8. Switching & Carrier Route Selection
     const destResolution = await destinationResolverService.resolve(cleanTo);
     const routeSim = await routingEngineService.simulate({
+      messageId,
       destinationNumber: cleanTo,
       customerId: account.customerId,
       senderId: effectiveSender,
       messageCategory: "TRANSACTIONAL",
-      mcc: destResolution.mcc,
-      mnc: destResolution.mnc || undefined,
+      mcc: params.networkMetadata?.mcc ?? null,
+      mnc: params.networkMetadata?.mnc ?? null,
+      operatorName: params.networkMetadata?.operatorName ?? null,
+      metadataSource: params.networkMetadata?.metadataSource ?? (destResolution.prefixMatched ? "PREFIX_ESTIMATE" : "NONE"),
+      metadataStatus: params.networkMetadata?.metadataStatus ?? "PREFIX_ESTIMATE",
     });
 
     const suppliers = await prisma.supplier.findMany({

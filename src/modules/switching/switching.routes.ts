@@ -13,6 +13,7 @@ routingRouter.post("/rules", switchingController.createRule);
 routingRouter.get("/rules/:id", switchingController.getRuleById);
 routingRouter.put("/rules/:id", switchingController.updateRule);
 routingRouter.patch("/rules/:id/status", switchingController.toggleRuleStatus);
+routingRouter.delete("/rules/:id/conditions/:conditionId", switchingController.deleteRuleCondition);
 routingRouter.delete("/rules/:id", switchingController.deleteRule);
 routingRouter.post("/simulate", switchingController.simulateRoute);
 
