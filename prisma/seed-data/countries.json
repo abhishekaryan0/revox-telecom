@@ -1,0 +1,2072 @@
+[
+  {
+    "iso2": "AB",
+    "iso3": "ABK",
+    "countryName": "Abkhazia",
+    "callingCode": "995",
+    "region": "Europe",
+    "mcc": "289",
+    "active": true
+  },
+  {
+    "iso2": "AF",
+    "iso3": "AFG",
+    "countryName": "Afghanistan",
+    "callingCode": "93",
+    "region": "Asia & Middle East",
+    "mcc": "412",
+    "active": true
+  },
+  {
+    "iso2": "AL",
+    "iso3": "ALB",
+    "countryName": "Albania",
+    "callingCode": "355",
+    "region": "Europe",
+    "mcc": "276",
+    "active": true
+  },
+  {
+    "iso2": "DZ",
+    "iso3": "DZA",
+    "countryName": "Algeria",
+    "callingCode": "213",
+    "region": "Africa",
+    "mcc": "603",
+    "active": true
+  },
+  {
+    "iso2": "AS",
+    "iso3": "ASM",
+    "countryName": "American Samoa",
+    "callingCode": "1684",
+    "region": "Oceania",
+    "mcc": "311,544",
+    "active": true
+  },
+  {
+    "iso2": "AD",
+    "iso3": "AND",
+    "countryName": "Andorra",
+    "callingCode": "376",
+    "region": "Europe",
+    "mcc": "213",
+    "active": true
+  },
+  {
+    "iso2": "AO",
+    "iso3": "AGO",
+    "countryName": "Angola",
+    "callingCode": "244",
+    "region": "Africa",
+    "mcc": "631",
+    "active": true
+  },
+  {
+    "iso2": "AI",
+    "iso3": "AIA",
+    "countryName": "Anguilla",
+    "callingCode": "1264",
+    "region": "North America & Caribbean",
+    "mcc": "365",
+    "active": true
+  },
+  {
+    "iso2": "AG",
+    "iso3": "ATG",
+    "countryName": "Antigua and Barbuda",
+    "callingCode": "1268",
+    "region": "North America & Caribbean",
+    "mcc": "344",
+    "active": true
+  },
+  {
+    "iso2": "AR",
+    "iso3": "ARG",
+    "countryName": "Argentina",
+    "callingCode": "54",
+    "region": "South & Central America",
+    "mcc": "722",
+    "active": true
+  },
+  {
+    "iso2": "AM",
+    "iso3": "ARM",
+    "countryName": "Armenia",
+    "callingCode": "374",
+    "region": "Europe",
+    "mcc": "283",
+    "active": true
+  },
+  {
+    "iso2": "AW",
+    "iso3": "ABW",
+    "countryName": "Aruba",
+    "callingCode": "297",
+    "region": "North America & Caribbean",
+    "mcc": "363",
+    "active": true
+  },
+  {
+    "iso2": "AU",
+    "iso3": "AUS",
+    "countryName": "Australia",
+    "callingCode": "61",
+    "region": "Oceania",
+    "mcc": "505",
+    "active": true
+  },
+  {
+    "iso2": "AT",
+    "iso3": "AUT",
+    "countryName": "Austria",
+    "callingCode": "43",
+    "region": "Europe",
+    "mcc": "232",
+    "active": true
+  },
+  {
+    "iso2": "AZ",
+    "iso3": "AZE",
+    "countryName": "Azerbaijan",
+    "callingCode": "994",
+    "region": "Asia & Middle East",
+    "mcc": "400",
+    "active": true
+  },
+  {
+    "iso2": "BS",
+    "iso3": "BHS",
+    "countryName": "Bahamas",
+    "callingCode": "1242",
+    "region": "North America & Caribbean",
+    "mcc": "364",
+    "active": true
+  },
+  {
+    "iso2": "BH",
+    "iso3": "BHR",
+    "countryName": "Bahrain",
+    "callingCode": "973",
+    "region": "Asia & Middle East",
+    "mcc": "426",
+    "active": true
+  },
+  {
+    "iso2": "BD",
+    "iso3": "BGD",
+    "countryName": "Bangladesh",
+    "callingCode": "880",
+    "region": "Asia & Middle East",
+    "mcc": "470",
+    "active": true
+  },
+  {
+    "iso2": "BB",
+    "iso3": "BRB",
+    "countryName": "Barbados",
+    "callingCode": "1246",
+    "region": "North America & Caribbean",
+    "mcc": "342",
+    "active": true
+  },
+  {
+    "iso2": "BY",
+    "iso3": "BLR",
+    "countryName": "Belarus",
+    "callingCode": "375",
+    "region": "Europe",
+    "mcc": "257",
+    "active": true
+  },
+  {
+    "iso2": "BE",
+    "iso3": "BEL",
+    "countryName": "Belgium",
+    "callingCode": "32",
+    "region": "Europe",
+    "mcc": "206",
+    "active": true
+  },
+  {
+    "iso2": "BZ",
+    "iso3": "BLZ",
+    "countryName": "Belize",
+    "callingCode": "501",
+    "region": "South & Central America",
+    "mcc": "702",
+    "active": true
+  },
+  {
+    "iso2": "BJ",
+    "iso3": "BEN",
+    "countryName": "Benin",
+    "callingCode": "229",
+    "region": "Africa",
+    "mcc": "616",
+    "active": true
+  },
+  {
+    "iso2": "BM",
+    "iso3": "BMU",
+    "countryName": "Bermuda",
+    "callingCode": "1441",
+    "region": "North America & Caribbean",
+    "mcc": "310,350",
+    "active": true
+  },
+  {
+    "iso2": "BT",
+    "iso3": "BTN",
+    "countryName": "Bhutan",
+    "callingCode": "975",
+    "region": "Asia & Middle East",
+    "mcc": "402",
+    "active": true
+  },
+  {
+    "iso2": "BO",
+    "iso3": "BOL",
+    "countryName": "Bolivia",
+    "callingCode": "591",
+    "region": "South & Central America",
+    "mcc": "736",
+    "active": true
+  },
+  {
+    "iso2": "BA",
+    "iso3": "BIH",
+    "countryName": "Bosnia and Herzegovina",
+    "callingCode": "387",
+    "region": "Europe",
+    "mcc": "218",
+    "active": true
+  },
+  {
+    "iso2": "BW",
+    "iso3": "BWA",
+    "countryName": "Botswana",
+    "callingCode": "267",
+    "region": "Africa",
+    "mcc": "652",
+    "active": true
+  },
+  {
+    "iso2": "BR",
+    "iso3": "BRA",
+    "countryName": "Brazil",
+    "callingCode": "55",
+    "region": "South & Central America",
+    "mcc": "724",
+    "active": true
+  },
+  {
+    "iso2": "IO",
+    "iso3": "IOT",
+    "countryName": "British Indian Ocean Territory",
+    "callingCode": "246",
+    "region": "Worldwide",
+    "mcc": "995",
+    "active": true
+  },
+  {
+    "iso2": "VG",
+    "iso3": "VGB",
+    "countryName": "British Virgin Islands",
+    "callingCode": "1284",
+    "region": "North America & Caribbean",
+    "mcc": "348",
+    "active": true
+  },
+  {
+    "iso2": "BN",
+    "iso3": "BRN",
+    "countryName": "Brunei",
+    "callingCode": "673",
+    "region": "Oceania",
+    "mcc": "528",
+    "active": true
+  },
+  {
+    "iso2": "BG",
+    "iso3": "BGR",
+    "countryName": "Bulgaria",
+    "callingCode": "359",
+    "region": "Europe",
+    "mcc": "284",
+    "active": true
+  },
+  {
+    "iso2": "BF",
+    "iso3": "BFA",
+    "countryName": "Burkina Faso",
+    "callingCode": "226",
+    "region": "Africa",
+    "mcc": "613",
+    "active": true
+  },
+  {
+    "iso2": "BI",
+    "iso3": "BDI",
+    "countryName": "Burundi",
+    "callingCode": "257",
+    "region": "Africa",
+    "mcc": "642",
+    "active": true
+  },
+  {
+    "iso2": "KH",
+    "iso3": "KHM",
+    "countryName": "Cambodia",
+    "callingCode": "855",
+    "region": "Asia & Middle East",
+    "mcc": "456",
+    "active": true
+  },
+  {
+    "iso2": "CM",
+    "iso3": "CMR",
+    "countryName": "Cameroon",
+    "callingCode": "237",
+    "region": "Africa",
+    "mcc": "624",
+    "active": true
+  },
+  {
+    "iso2": "CA",
+    "iso3": "CAN",
+    "countryName": "Canada",
+    "callingCode": "1",
+    "region": "North America & Caribbean",
+    "mcc": "302",
+    "active": true
+  },
+  {
+    "iso2": "CV",
+    "iso3": "CPV",
+    "countryName": "Cape Verde",
+    "callingCode": "238",
+    "region": "Africa",
+    "mcc": "625",
+    "active": true
+  },
+  {
+    "iso2": "KY",
+    "iso3": "CYM",
+    "countryName": "Cayman Islands",
+    "callingCode": "1345",
+    "region": "North America & Caribbean",
+    "mcc": "346",
+    "active": true
+  },
+  {
+    "iso2": "CF",
+    "iso3": "CAF",
+    "countryName": "Central African Republic",
+    "callingCode": "236",
+    "region": "Africa",
+    "mcc": "623",
+    "active": true
+  },
+  {
+    "iso2": "TD",
+    "iso3": "TCD",
+    "countryName": "Chad",
+    "callingCode": "235",
+    "region": "Africa",
+    "mcc": "622",
+    "active": true
+  },
+  {
+    "iso2": "CL",
+    "iso3": "CHL",
+    "countryName": "Chile",
+    "callingCode": "56",
+    "region": "South & Central America",
+    "mcc": "730",
+    "active": true
+  },
+  {
+    "iso2": "CN",
+    "iso3": "CHN",
+    "countryName": "China",
+    "callingCode": "86",
+    "region": "Asia & Middle East",
+    "mcc": "460",
+    "active": true
+  },
+  {
+    "iso2": "CO",
+    "iso3": "COL",
+    "countryName": "Colombia",
+    "callingCode": "57",
+    "region": "South & Central America",
+    "mcc": "732",
+    "active": true
+  },
+  {
+    "iso2": "KM",
+    "iso3": "COM",
+    "countryName": "Comoros",
+    "callingCode": "269",
+    "region": "Africa",
+    "mcc": "654",
+    "active": true
+  },
+  {
+    "iso2": "CG",
+    "iso3": "COG",
+    "countryName": "Congo",
+    "callingCode": "242",
+    "region": "Africa",
+    "mcc": "629",
+    "active": true
+  },
+  {
+    "iso2": "CK",
+    "iso3": "COK",
+    "countryName": "Cook Islands",
+    "callingCode": "682",
+    "region": "Oceania",
+    "mcc": "548",
+    "active": true
+  },
+  {
+    "iso2": "CR",
+    "iso3": "CRI",
+    "countryName": "Costa Rica",
+    "callingCode": "506",
+    "region": "South & Central America",
+    "mcc": "712",
+    "active": true
+  },
+  {
+    "iso2": "HR",
+    "iso3": "HRV",
+    "countryName": "Croatia",
+    "callingCode": "385",
+    "region": "Europe",
+    "mcc": "219",
+    "active": true
+  },
+  {
+    "iso2": "CU",
+    "iso3": "CUB",
+    "countryName": "Cuba",
+    "callingCode": "53",
+    "region": "North America & Caribbean",
+    "mcc": "368",
+    "active": true
+  },
+  {
+    "iso2": "CY",
+    "iso3": "CYP",
+    "countryName": "Cyprus",
+    "callingCode": "357",
+    "region": "Europe",
+    "mcc": "280",
+    "active": true
+  },
+  {
+    "iso2": "CZ",
+    "iso3": "CZE",
+    "countryName": "Czech Republic",
+    "callingCode": "420",
+    "region": "Europe",
+    "mcc": "230",
+    "active": true
+  },
+  {
+    "iso2": "CD",
+    "iso3": "COD",
+    "countryName": "Democratic Republic of the Congo",
+    "callingCode": "243",
+    "region": "Africa",
+    "mcc": "630",
+    "active": true
+  },
+  {
+    "iso2": "DK",
+    "iso3": "DNK",
+    "countryName": "Denmark",
+    "callingCode": "45",
+    "region": "Europe",
+    "mcc": "238",
+    "active": true
+  },
+  {
+    "iso2": "DJ",
+    "iso3": "DJI",
+    "countryName": "Djibouti",
+    "callingCode": "253",
+    "region": "Africa",
+    "mcc": "638",
+    "active": true
+  },
+  {
+    "iso2": "DM",
+    "iso3": "DMA",
+    "countryName": "Dominica",
+    "callingCode": "1767",
+    "region": "North America & Caribbean",
+    "mcc": "366",
+    "active": true
+  },
+  {
+    "iso2": "DO",
+    "iso3": "DOM",
+    "countryName": "Dominican Republic",
+    "callingCode": "1809",
+    "region": "North America & Caribbean",
+    "mcc": "370",
+    "active": true
+  },
+  {
+    "iso2": "TL",
+    "iso3": "TLS",
+    "countryName": "East Timor",
+    "callingCode": "670",
+    "region": "Oceania",
+    "mcc": "514",
+    "active": true
+  },
+  {
+    "iso2": "EC",
+    "iso3": "ECU",
+    "countryName": "Ecuador",
+    "callingCode": "593",
+    "region": "South & Central America",
+    "mcc": "740",
+    "active": true
+  },
+  {
+    "iso2": "EG",
+    "iso3": "EGY",
+    "countryName": "Egypt",
+    "callingCode": "20",
+    "region": "Africa",
+    "mcc": "602",
+    "active": true
+  },
+  {
+    "iso2": "SV",
+    "iso3": "SLV",
+    "countryName": "El Salvador",
+    "callingCode": "503",
+    "region": "South & Central America",
+    "mcc": "706",
+    "active": true
+  },
+  {
+    "iso2": "GQ",
+    "iso3": "GNQ",
+    "countryName": "Equatorial Guinea",
+    "callingCode": "240",
+    "region": "Africa",
+    "mcc": "627",
+    "active": true
+  },
+  {
+    "iso2": "ER",
+    "iso3": "ERI",
+    "countryName": "Eritrea",
+    "callingCode": "291",
+    "region": "Africa",
+    "mcc": "657",
+    "active": true
+  },
+  {
+    "iso2": "EE",
+    "iso3": "EST",
+    "countryName": "Estonia",
+    "callingCode": "372",
+    "region": "Europe",
+    "mcc": "248",
+    "active": true
+  },
+  {
+    "iso2": "ET",
+    "iso3": "ETH",
+    "countryName": "Ethiopia",
+    "callingCode": "251",
+    "region": "Africa",
+    "mcc": "636",
+    "active": true
+  },
+  {
+    "iso2": "FK",
+    "iso3": "FLK",
+    "countryName": "Falkland Islands",
+    "callingCode": "500",
+    "region": "South & Central America",
+    "mcc": "750",
+    "active": true
+  },
+  {
+    "iso2": "FO",
+    "iso3": "FRO",
+    "countryName": "Faroe Islands",
+    "callingCode": "298",
+    "region": "Europe",
+    "mcc": "288",
+    "active": true
+  },
+  {
+    "iso2": "FM",
+    "iso3": "FSM",
+    "countryName": "Federated States of Micronesia",
+    "callingCode": "691",
+    "region": "Oceania",
+    "mcc": "550",
+    "active": true
+  },
+  {
+    "iso2": "FJ",
+    "iso3": "FJI",
+    "countryName": "Fiji",
+    "callingCode": "679",
+    "region": "Oceania",
+    "mcc": "542",
+    "active": true
+  },
+  {
+    "iso2": "FI",
+    "iso3": "FIN",
+    "countryName": "Finland",
+    "callingCode": "358",
+    "region": "Europe",
+    "mcc": "244",
+    "active": true
+  },
+  {
+    "iso2": "BQ",
+    "iso3": "BES",
+    "countryName": "Former Netherlands Antilles",
+    "callingCode": "599",
+    "region": "North America & Caribbean",
+    "mcc": "362",
+    "active": true
+  },
+  {
+    "iso2": "FR",
+    "iso3": "FRA",
+    "countryName": "France",
+    "callingCode": "33",
+    "region": "Europe",
+    "mcc": "208",
+    "active": true
+  },
+  {
+    "iso2": "BL",
+    "iso3": "BLM",
+    "countryName": "French Antilles",
+    "callingCode": "590",
+    "region": "North America & Caribbean",
+    "mcc": "340",
+    "active": true
+  },
+  {
+    "iso2": "YT",
+    "iso3": "MYT",
+    "countryName": "French Indian Ocean Territories",
+    "callingCode": "262",
+    "region": "Africa",
+    "mcc": "647",
+    "active": true
+  },
+  {
+    "iso2": "PF",
+    "iso3": "PYF",
+    "countryName": "French Polynesia",
+    "callingCode": "689",
+    "region": "Oceania",
+    "mcc": "547",
+    "active": true
+  },
+  {
+    "iso2": "GA",
+    "iso3": "GAB",
+    "countryName": "Gabon",
+    "callingCode": "241",
+    "region": "Africa",
+    "mcc": "628",
+    "active": true
+  },
+  {
+    "iso2": "GM",
+    "iso3": "GMB",
+    "countryName": "Gambia",
+    "callingCode": "220",
+    "region": "Africa",
+    "mcc": "607",
+    "active": true
+  },
+  {
+    "iso2": "GE",
+    "iso3": "GEO",
+    "countryName": "Georgia",
+    "callingCode": "995",
+    "region": "Europe",
+    "mcc": "282",
+    "active": true
+  },
+  {
+    "iso2": "DE",
+    "iso3": "DEU",
+    "countryName": "Germany",
+    "callingCode": "49",
+    "region": "Europe",
+    "mcc": "262",
+    "active": true
+  },
+  {
+    "iso2": "GH",
+    "iso3": "GHA",
+    "countryName": "Ghana",
+    "callingCode": "233",
+    "region": "Africa",
+    "mcc": "620",
+    "active": true
+  },
+  {
+    "iso2": "GI",
+    "iso3": "GIB",
+    "countryName": "Gibraltar",
+    "callingCode": "350",
+    "region": "Europe",
+    "mcc": "266",
+    "active": true
+  },
+  {
+    "iso2": "GR",
+    "iso3": "GRC",
+    "countryName": "Greece",
+    "callingCode": "30",
+    "region": "Europe",
+    "mcc": "202",
+    "active": true
+  },
+  {
+    "iso2": "GL",
+    "iso3": "GRL",
+    "countryName": "Greenland",
+    "callingCode": "299",
+    "region": "Europe",
+    "mcc": "290",
+    "active": true
+  },
+  {
+    "iso2": "GD",
+    "iso3": "GRD",
+    "countryName": "Grenada",
+    "callingCode": "1473",
+    "region": "North America & Caribbean",
+    "mcc": "352",
+    "active": true
+  },
+  {
+    "iso2": "GU",
+    "iso3": "GUM",
+    "countryName": "Guam",
+    "callingCode": "1671",
+    "region": "North America & Caribbean",
+    "mcc": "310,311",
+    "active": true
+  },
+  {
+    "iso2": "GT",
+    "iso3": "GTM",
+    "countryName": "Guatemala",
+    "callingCode": "502",
+    "region": "South & Central America",
+    "mcc": "704",
+    "active": true
+  },
+  {
+    "iso2": "GG",
+    "iso3": "GGY",
+    "countryName": "Guernsey",
+    "callingCode": "44",
+    "region": "Europe",
+    "mcc": "234",
+    "active": true
+  },
+  {
+    "iso2": "GN",
+    "iso3": "GIN",
+    "countryName": "Guinea",
+    "callingCode": "224",
+    "region": "Africa",
+    "mcc": "611",
+    "active": true
+  },
+  {
+    "iso2": "GW",
+    "iso3": "GNB",
+    "countryName": "Guinea-Bissau",
+    "callingCode": "245",
+    "region": "Africa",
+    "mcc": "632",
+    "active": true
+  },
+  {
+    "iso2": "GY",
+    "iso3": "GUY",
+    "countryName": "Guyana",
+    "callingCode": "592",
+    "region": "South & Central America",
+    "mcc": "738",
+    "active": true
+  },
+  {
+    "iso2": "HT",
+    "iso3": "HTI",
+    "countryName": "Haiti",
+    "callingCode": "509",
+    "region": "North America & Caribbean",
+    "mcc": "372",
+    "active": true
+  },
+  {
+    "iso2": "HN",
+    "iso3": "HND",
+    "countryName": "Honduras",
+    "callingCode": "504",
+    "region": "South & Central America",
+    "mcc": "708",
+    "active": true
+  },
+  {
+    "iso2": "HK",
+    "iso3": "HKG",
+    "countryName": "Hong Kong",
+    "callingCode": "852",
+    "region": "Asia & Middle East",
+    "mcc": "454",
+    "active": true
+  },
+  {
+    "iso2": "HU",
+    "iso3": "HUN",
+    "countryName": "Hungary",
+    "callingCode": "36",
+    "region": "Europe",
+    "mcc": "216",
+    "active": true
+  },
+  {
+    "iso2": "IS",
+    "iso3": "ISL",
+    "countryName": "Iceland",
+    "callingCode": "354",
+    "region": "Europe",
+    "mcc": "274",
+    "active": true
+  },
+  {
+    "iso2": "IN",
+    "iso3": "IND",
+    "countryName": "India",
+    "callingCode": "91",
+    "region": "Asia & Middle East",
+    "mcc": "404,405",
+    "active": true
+  },
+  {
+    "iso2": "ID",
+    "iso3": "IDN",
+    "countryName": "Indonesia",
+    "callingCode": "62",
+    "region": "Oceania",
+    "mcc": "510",
+    "active": true
+  },
+  {
+    "iso2": "IR",
+    "iso3": "IRN",
+    "countryName": "Iran",
+    "callingCode": "98",
+    "region": "Asia & Middle East",
+    "mcc": "432",
+    "active": true
+  },
+  {
+    "iso2": "IQ",
+    "iso3": "IRQ",
+    "countryName": "Iraq",
+    "callingCode": "964",
+    "region": "Asia & Middle East",
+    "mcc": "418",
+    "active": true
+  },
+  {
+    "iso2": "IE",
+    "iso3": "IRL",
+    "countryName": "Ireland",
+    "callingCode": "353",
+    "region": "Europe",
+    "mcc": "272",
+    "active": true
+  },
+  {
+    "iso2": "IM",
+    "iso3": "IMN",
+    "countryName": "Isle of Man",
+    "callingCode": "44",
+    "region": "Europe",
+    "mcc": "234",
+    "active": true
+  },
+  {
+    "iso2": "IL",
+    "iso3": "ISR",
+    "countryName": "Israel",
+    "callingCode": "972",
+    "region": "Asia & Middle East",
+    "mcc": "425",
+    "active": true
+  },
+  {
+    "iso2": "IT",
+    "iso3": "ITA",
+    "countryName": "Italy",
+    "callingCode": "39",
+    "region": "Europe",
+    "mcc": "222",
+    "active": true
+  },
+  {
+    "iso2": "CI",
+    "iso3": "CIV",
+    "countryName": "Ivory Coast",
+    "callingCode": "225",
+    "region": "Africa",
+    "mcc": "612,618",
+    "active": true
+  },
+  {
+    "iso2": "JM",
+    "iso3": "JAM",
+    "countryName": "Jamaica",
+    "callingCode": "1876",
+    "region": "North America & Caribbean",
+    "mcc": "338",
+    "active": true
+  },
+  {
+    "iso2": "JP",
+    "iso3": "JPN",
+    "countryName": "Japan",
+    "callingCode": "81",
+    "region": "Asia & Middle East",
+    "mcc": "440,441",
+    "active": true
+  },
+  {
+    "iso2": "JE",
+    "iso3": "JEY",
+    "countryName": "Jersey",
+    "callingCode": "44",
+    "region": "Europe",
+    "mcc": "234",
+    "active": true
+  },
+  {
+    "iso2": "JO",
+    "iso3": "JOR",
+    "countryName": "Jordan",
+    "callingCode": "962",
+    "region": "Asia & Middle East",
+    "mcc": "416",
+    "active": true
+  },
+  {
+    "iso2": "KZ",
+    "iso3": "KAZ",
+    "countryName": "Kazakhstan",
+    "callingCode": "7",
+    "region": "Asia & Middle East",
+    "mcc": "401",
+    "active": true
+  },
+  {
+    "iso2": "KE",
+    "iso3": "KEN",
+    "countryName": "Kenya",
+    "callingCode": "254",
+    "region": "Africa",
+    "mcc": "639",
+    "active": true
+  },
+  {
+    "iso2": "KI",
+    "iso3": "KIR",
+    "countryName": "Kiribati",
+    "callingCode": "686",
+    "region": "Oceania",
+    "mcc": "545",
+    "active": true
+  },
+  {
+    "iso2": "XK",
+    "iso3": "XKX",
+    "countryName": "Kosovo",
+    "callingCode": "383",
+    "region": "Europe",
+    "mcc": "221",
+    "active": true
+  },
+  {
+    "iso2": "KW",
+    "iso3": "KWT",
+    "countryName": "Kuwait",
+    "callingCode": "965",
+    "region": "Asia & Middle East",
+    "mcc": "419",
+    "active": true
+  },
+  {
+    "iso2": "KG",
+    "iso3": "KGZ",
+    "countryName": "Kyrgyzstan",
+    "callingCode": "996",
+    "region": "Asia & Middle East",
+    "mcc": "437",
+    "active": true
+  },
+  {
+    "iso2": "LA",
+    "iso3": "LAO",
+    "countryName": "Laos",
+    "callingCode": "856",
+    "region": "Asia & Middle East",
+    "mcc": "457",
+    "active": true
+  },
+  {
+    "iso2": "LV",
+    "iso3": "LVA",
+    "countryName": "Latvia",
+    "callingCode": "371",
+    "region": "Europe",
+    "mcc": "247",
+    "active": true
+  },
+  {
+    "iso2": "LB",
+    "iso3": "LBN",
+    "countryName": "Lebanon",
+    "callingCode": "961",
+    "region": "Asia & Middle East",
+    "mcc": "415",
+    "active": true
+  },
+  {
+    "iso2": "LS",
+    "iso3": "LSO",
+    "countryName": "Lesotho",
+    "callingCode": "266",
+    "region": "Africa",
+    "mcc": "651",
+    "active": true
+  },
+  {
+    "iso2": "LR",
+    "iso3": "LBR",
+    "countryName": "Liberia",
+    "callingCode": "231",
+    "region": "Africa",
+    "mcc": "618",
+    "active": true
+  },
+  {
+    "iso2": "LY",
+    "iso3": "LBY",
+    "countryName": "Libya",
+    "callingCode": "218",
+    "region": "Africa",
+    "mcc": "606",
+    "active": true
+  },
+  {
+    "iso2": "LI",
+    "iso3": "LIE",
+    "countryName": "Liechtenstein",
+    "callingCode": "423",
+    "region": "Europe",
+    "mcc": "295",
+    "active": true
+  },
+  {
+    "iso2": "LT",
+    "iso3": "LTU",
+    "countryName": "Lithuania",
+    "callingCode": "370",
+    "region": "Europe",
+    "mcc": "246",
+    "active": true
+  },
+  {
+    "iso2": "LU",
+    "iso3": "LUX",
+    "countryName": "Luxembourg",
+    "callingCode": "352",
+    "region": "Europe",
+    "mcc": "270",
+    "active": true
+  },
+  {
+    "iso2": "MO",
+    "iso3": "MAC",
+    "countryName": "Macau",
+    "callingCode": "853",
+    "region": "Asia & Middle East",
+    "mcc": "455",
+    "active": true
+  },
+  {
+    "iso2": "MG",
+    "iso3": "MDG",
+    "countryName": "Madagascar",
+    "callingCode": "261",
+    "region": "Africa",
+    "mcc": "646",
+    "active": true
+  },
+  {
+    "iso2": "MW",
+    "iso3": "MWI",
+    "countryName": "Malawi",
+    "callingCode": "265",
+    "region": "Africa",
+    "mcc": "650",
+    "active": true
+  },
+  {
+    "iso2": "MY",
+    "iso3": "MYS",
+    "countryName": "Malaysia",
+    "callingCode": "60",
+    "region": "Oceania",
+    "mcc": "502",
+    "active": true
+  },
+  {
+    "iso2": "MV",
+    "iso3": "MDV",
+    "countryName": "Maldives",
+    "callingCode": "960",
+    "region": "Asia & Middle East",
+    "mcc": "472",
+    "active": true
+  },
+  {
+    "iso2": "ML",
+    "iso3": "MLI",
+    "countryName": "Mali",
+    "callingCode": "223",
+    "region": "Africa",
+    "mcc": "610",
+    "active": true
+  },
+  {
+    "iso2": "MT",
+    "iso3": "MLT",
+    "countryName": "Malta",
+    "callingCode": "356",
+    "region": "Europe",
+    "mcc": "278",
+    "active": true
+  },
+  {
+    "iso2": "MH",
+    "iso3": "MHL",
+    "countryName": "Marshall Islands",
+    "callingCode": "692",
+    "region": "Oceania",
+    "mcc": "551",
+    "active": true
+  },
+  {
+    "iso2": "MR",
+    "iso3": "MRT",
+    "countryName": "Mauritania",
+    "callingCode": "222",
+    "region": "Africa",
+    "mcc": "609",
+    "active": true
+  },
+  {
+    "iso2": "MU",
+    "iso3": "MUS",
+    "countryName": "Mauritius",
+    "callingCode": "230",
+    "region": "Africa",
+    "mcc": "617",
+    "active": true
+  },
+  {
+    "iso2": "MX",
+    "iso3": "MEX",
+    "countryName": "Mexico",
+    "callingCode": "52",
+    "region": "North America & Caribbean",
+    "mcc": "334",
+    "active": true
+  },
+  {
+    "iso2": "MD",
+    "iso3": "MDA",
+    "countryName": "Moldova",
+    "callingCode": "373",
+    "region": "Europe",
+    "mcc": "255,259",
+    "active": true
+  },
+  {
+    "iso2": "MC",
+    "iso3": "MCO",
+    "countryName": "Monaco",
+    "callingCode": "377",
+    "region": "Europe",
+    "mcc": "212",
+    "active": true
+  },
+  {
+    "iso2": "MN",
+    "iso3": "MNG",
+    "countryName": "Mongolia",
+    "callingCode": "976",
+    "region": "Asia & Middle East",
+    "mcc": "428",
+    "active": true
+  },
+  {
+    "iso2": "ME",
+    "iso3": "MNE",
+    "countryName": "Montenegro",
+    "callingCode": "382",
+    "region": "Europe",
+    "mcc": "297",
+    "active": true
+  },
+  {
+    "iso2": "MS",
+    "iso3": "MSR",
+    "countryName": "Montserrat",
+    "callingCode": "1664",
+    "region": "North America & Caribbean",
+    "mcc": "354",
+    "active": true
+  },
+  {
+    "iso2": "MA",
+    "iso3": "MAR",
+    "countryName": "Morocco",
+    "callingCode": "212",
+    "region": "Africa",
+    "mcc": "604",
+    "active": true
+  },
+  {
+    "iso2": "MZ",
+    "iso3": "MOZ",
+    "countryName": "Mozambique",
+    "callingCode": "258",
+    "region": "Africa",
+    "mcc": "643",
+    "active": true
+  },
+  {
+    "iso2": "MM",
+    "iso3": "MMR",
+    "countryName": "Myanmar",
+    "callingCode": "95",
+    "region": "Asia & Middle East",
+    "mcc": "414",
+    "active": true
+  },
+  {
+    "iso2": "NA",
+    "iso3": "NAM",
+    "countryName": "Namibia",
+    "callingCode": "264",
+    "region": "Africa",
+    "mcc": "649",
+    "active": true
+  },
+  {
+    "iso2": "NR",
+    "iso3": "NRU",
+    "countryName": "Nauru",
+    "callingCode": "674",
+    "region": "Oceania",
+    "mcc": "536",
+    "active": true
+  },
+  {
+    "iso2": "NP",
+    "iso3": "NPL",
+    "countryName": "Nepal",
+    "callingCode": "977",
+    "region": "Asia & Middle East",
+    "mcc": "429",
+    "active": true
+  },
+  {
+    "iso2": "NL",
+    "iso3": "NLD",
+    "countryName": "Netherlands",
+    "callingCode": "31",
+    "region": "Europe",
+    "mcc": "204",
+    "active": true
+  },
+  {
+    "iso2": "NC",
+    "iso3": "NCL",
+    "countryName": "New Caledonia",
+    "callingCode": "687",
+    "region": "Oceania",
+    "mcc": "546",
+    "active": true
+  },
+  {
+    "iso2": "NZ",
+    "iso3": "NZL",
+    "countryName": "New Zealand",
+    "callingCode": "64",
+    "region": "Oceania",
+    "mcc": "530",
+    "active": true
+  },
+  {
+    "iso2": "NI",
+    "iso3": "NIC",
+    "countryName": "Nicaragua",
+    "callingCode": "505",
+    "region": "South & Central America",
+    "mcc": "710",
+    "active": true
+  },
+  {
+    "iso2": "NE",
+    "iso3": "NER",
+    "countryName": "Niger",
+    "callingCode": "227",
+    "region": "Africa",
+    "mcc": "614",
+    "active": true
+  },
+  {
+    "iso2": "NG",
+    "iso3": "NGA",
+    "countryName": "Nigeria",
+    "callingCode": "234",
+    "region": "Africa",
+    "mcc": "621",
+    "active": true
+  },
+  {
+    "iso2": "NU",
+    "iso3": "NIU",
+    "countryName": "Niue",
+    "callingCode": "683",
+    "region": "Oceania",
+    "mcc": "555",
+    "active": true
+  },
+  {
+    "iso2": "NF",
+    "iso3": "NFK",
+    "countryName": "Norfolk Island",
+    "callingCode": "672",
+    "region": null,
+    "mcc": "000",
+    "active": true
+  },
+  {
+    "iso2": "KP",
+    "iso3": "PRK",
+    "countryName": "North Korea",
+    "callingCode": "850",
+    "region": "Asia & Middle East",
+    "mcc": "467",
+    "active": true
+  },
+  {
+    "iso2": "MK",
+    "iso3": "MKD",
+    "countryName": "North Macedonia",
+    "callingCode": "389",
+    "region": "Europe",
+    "mcc": "294",
+    "active": true
+  },
+  {
+    "iso2": "MP",
+    "iso3": "MNP",
+    "countryName": "Northern Mariana Islands",
+    "callingCode": "1670",
+    "region": "North America & Caribbean",
+    "mcc": "310",
+    "active": true
+  },
+  {
+    "iso2": "NO",
+    "iso3": "NOR",
+    "countryName": "Norway",
+    "callingCode": "47",
+    "region": "Europe",
+    "mcc": "242",
+    "active": true
+  },
+  {
+    "iso2": "OM",
+    "iso3": "OMN",
+    "countryName": "Oman",
+    "callingCode": "968",
+    "region": "Asia & Middle East",
+    "mcc": "422",
+    "active": true
+  },
+  {
+    "iso2": "PK",
+    "iso3": "PAK",
+    "countryName": "Pakistan",
+    "callingCode": "92",
+    "region": "Asia & Middle East",
+    "mcc": "410",
+    "active": true
+  },
+  {
+    "iso2": "PW",
+    "iso3": "PLW",
+    "countryName": "Palau",
+    "callingCode": "680",
+    "region": "Oceania",
+    "mcc": "552",
+    "active": true
+  },
+  {
+    "iso2": "PS",
+    "iso3": "PSE",
+    "countryName": "Palestine",
+    "callingCode": "970",
+    "region": null,
+    "mcc": "000",
+    "active": true
+  },
+  {
+    "iso2": "PA",
+    "iso3": "PAN",
+    "countryName": "Panama",
+    "callingCode": "507",
+    "region": "South & Central America",
+    "mcc": "714",
+    "active": true
+  },
+  {
+    "iso2": "PG",
+    "iso3": "PNG",
+    "countryName": "Papua New Guinea",
+    "callingCode": "675",
+    "region": "Oceania",
+    "mcc": "537",
+    "active": true
+  },
+  {
+    "iso2": "PY",
+    "iso3": "PRY",
+    "countryName": "Paraguay",
+    "callingCode": "595",
+    "region": "South & Central America",
+    "mcc": "744",
+    "active": true
+  },
+  {
+    "iso2": "PE",
+    "iso3": "PER",
+    "countryName": "Peru",
+    "callingCode": "51",
+    "region": "South & Central America",
+    "mcc": "716",
+    "active": true
+  },
+  {
+    "iso2": "PH",
+    "iso3": "PHL",
+    "countryName": "Philippines",
+    "callingCode": "63",
+    "region": "Oceania",
+    "mcc": "515",
+    "active": true
+  },
+  {
+    "iso2": "PL",
+    "iso3": "POL",
+    "countryName": "Poland",
+    "callingCode": "48",
+    "region": "Europe",
+    "mcc": "260",
+    "active": true
+  },
+  {
+    "iso2": "PT",
+    "iso3": "PRT",
+    "countryName": "Portugal",
+    "callingCode": "351",
+    "region": "Europe",
+    "mcc": "268",
+    "active": true
+  },
+  {
+    "iso2": "PR",
+    "iso3": "PRI",
+    "countryName": "Puerto Rico",
+    "callingCode": "1787",
+    "region": "North America & Caribbean",
+    "mcc": "330",
+    "active": true
+  },
+  {
+    "iso2": "QA",
+    "iso3": "QAT",
+    "countryName": "Qatar",
+    "callingCode": "974",
+    "region": "Asia & Middle East",
+    "mcc": "427",
+    "active": true
+  },
+  {
+    "iso2": "RO",
+    "iso3": "ROU",
+    "countryName": "Romania",
+    "callingCode": "40",
+    "region": "Europe",
+    "mcc": "226",
+    "active": true
+  },
+  {
+    "iso2": "RU",
+    "iso3": "RUS",
+    "countryName": "Russian Federation",
+    "callingCode": "7",
+    "region": "Europe",
+    "mcc": "250",
+    "active": true
+  },
+  {
+    "iso2": "RW",
+    "iso3": "RWA",
+    "countryName": "Rwanda",
+    "callingCode": "250",
+    "region": "Africa",
+    "mcc": "635",
+    "active": true
+  },
+  {
+    "iso2": "SH",
+    "iso3": "SHN",
+    "countryName": "Saint Helena, Ascension and Tristan da Cunha",
+    "callingCode": "290",
+    "region": null,
+    "mcc": "000",
+    "active": true
+  },
+  {
+    "iso2": "KN",
+    "iso3": "KNA",
+    "countryName": "Saint Kitts and Nevis",
+    "callingCode": "1869",
+    "region": "North America & Caribbean",
+    "mcc": "356",
+    "active": true
+  },
+  {
+    "iso2": "LC",
+    "iso3": "LCA",
+    "countryName": "Saint Lucia",
+    "callingCode": "1758",
+    "region": "North America & Caribbean",
+    "mcc": "338,358",
+    "active": true
+  },
+  {
+    "iso2": "PM",
+    "iso3": "SPM",
+    "countryName": "Saint Pierre and Miquelon",
+    "callingCode": "508",
+    "region": "North America & Caribbean",
+    "mcc": "308",
+    "active": true
+  },
+  {
+    "iso2": "VC",
+    "iso3": "VCT",
+    "countryName": "Saint Vincent and the Grenadines",
+    "callingCode": "1784",
+    "region": "North America & Caribbean",
+    "mcc": "360",
+    "active": true
+  },
+  {
+    "iso2": "WS",
+    "iso3": "WSM",
+    "countryName": "Samoa",
+    "callingCode": "685",
+    "region": "Oceania",
+    "mcc": "549",
+    "active": true
+  },
+  {
+    "iso2": "SM",
+    "iso3": "SMR",
+    "countryName": "San Marino",
+    "callingCode": "378",
+    "region": "Europe",
+    "mcc": "292",
+    "active": true
+  },
+  {
+    "iso2": "ST",
+    "iso3": "STP",
+    "countryName": "Sao Tome and Principe",
+    "callingCode": "239",
+    "region": "Africa",
+    "mcc": "626",
+    "active": true
+  },
+  {
+    "iso2": "SA",
+    "iso3": "SAU",
+    "countryName": "Saudi Arabia",
+    "callingCode": "966",
+    "region": "Asia & Middle East",
+    "mcc": "420",
+    "active": true
+  },
+  {
+    "iso2": "SN",
+    "iso3": "SEN",
+    "countryName": "Senegal",
+    "callingCode": "221",
+    "region": "Africa",
+    "mcc": "608",
+    "active": true
+  },
+  {
+    "iso2": "RS",
+    "iso3": "SRB",
+    "countryName": "Serbia",
+    "callingCode": "381",
+    "region": "Europe",
+    "mcc": "220",
+    "active": true
+  },
+  {
+    "iso2": "SC",
+    "iso3": "SYC",
+    "countryName": "Seychelles",
+    "callingCode": "248",
+    "region": "Africa",
+    "mcc": "633",
+    "active": true
+  },
+  {
+    "iso2": "SL",
+    "iso3": "SLE",
+    "countryName": "Sierra Leone",
+    "callingCode": "232",
+    "region": "Africa",
+    "mcc": "619",
+    "active": true
+  },
+  {
+    "iso2": "SG",
+    "iso3": "SGP",
+    "countryName": "Singapore",
+    "callingCode": "65",
+    "region": "Oceania",
+    "mcc": "525",
+    "active": true
+  },
+  {
+    "iso2": "SK",
+    "iso3": "SVK",
+    "countryName": "Slovakia",
+    "callingCode": "421",
+    "region": "Europe",
+    "mcc": "231",
+    "active": true
+  },
+  {
+    "iso2": "SI",
+    "iso3": "SVN",
+    "countryName": "Slovenia",
+    "callingCode": "386",
+    "region": "Europe",
+    "mcc": "293",
+    "active": true
+  },
+  {
+    "iso2": "SB",
+    "iso3": "SLB",
+    "countryName": "Solomon Islands",
+    "callingCode": "677",
+    "region": "Oceania",
+    "mcc": "540",
+    "active": true
+  },
+  {
+    "iso2": "SO",
+    "iso3": "SOM",
+    "countryName": "Somalia",
+    "callingCode": "252",
+    "region": "Africa",
+    "mcc": "637",
+    "active": true
+  },
+  {
+    "iso2": "ZA",
+    "iso3": "ZAF",
+    "countryName": "South Africa",
+    "callingCode": "27",
+    "region": "Africa",
+    "mcc": "655",
+    "active": true
+  },
+  {
+    "iso2": "KR",
+    "iso3": "KOR",
+    "countryName": "South Korea",
+    "callingCode": "82",
+    "region": "Asia & Middle East",
+    "mcc": "450",
+    "active": true
+  },
+  {
+    "iso2": "SS",
+    "iso3": "SSD",
+    "countryName": "South Sudan",
+    "callingCode": "211",
+    "region": "Africa",
+    "mcc": "659",
+    "active": true
+  },
+  {
+    "iso2": "ES",
+    "iso3": "ESP",
+    "countryName": "Spain",
+    "callingCode": "34",
+    "region": "Europe",
+    "mcc": "214",
+    "active": true
+  },
+  {
+    "iso2": "LK",
+    "iso3": "LKA",
+    "countryName": "Sri Lanka",
+    "callingCode": "94",
+    "region": "Asia & Middle East",
+    "mcc": "413",
+    "active": true
+  },
+  {
+    "iso2": "SD",
+    "iso3": "SDN",
+    "countryName": "Sudan",
+    "callingCode": "249",
+    "region": "Africa",
+    "mcc": "634",
+    "active": true
+  },
+  {
+    "iso2": "SR",
+    "iso3": "SUR",
+    "countryName": "Suriname",
+    "callingCode": "597",
+    "region": "South & Central America",
+    "mcc": "746",
+    "active": true
+  },
+  {
+    "iso2": "SZ",
+    "iso3": "SWZ",
+    "countryName": "Swaziland",
+    "callingCode": "268",
+    "region": "Africa",
+    "mcc": "653",
+    "active": true
+  },
+  {
+    "iso2": "SE",
+    "iso3": "SWE",
+    "countryName": "Sweden",
+    "callingCode": "46",
+    "region": "Europe",
+    "mcc": "240",
+    "active": true
+  },
+  {
+    "iso2": "CH",
+    "iso3": "CHE",
+    "countryName": "Switzerland",
+    "callingCode": "41",
+    "region": "Europe",
+    "mcc": "228",
+    "active": true
+  },
+  {
+    "iso2": "SY",
+    "iso3": "SYR",
+    "countryName": "Syria",
+    "callingCode": "963",
+    "region": "Asia & Middle East",
+    "mcc": "417",
+    "active": true
+  },
+  {
+    "iso2": "TW",
+    "iso3": "TWN",
+    "countryName": "Taiwan",
+    "callingCode": "886",
+    "region": "Asia & Middle East",
+    "mcc": "466",
+    "active": true
+  },
+  {
+    "iso2": "TJ",
+    "iso3": "TJK",
+    "countryName": "Tajikistan",
+    "callingCode": "992",
+    "region": "Asia & Middle East",
+    "mcc": "436",
+    "active": true
+  },
+  {
+    "iso2": "TZ",
+    "iso3": "TZA",
+    "countryName": "Tanzania",
+    "callingCode": "255",
+    "region": "Africa",
+    "mcc": "640",
+    "active": true
+  },
+  {
+    "iso2": "TH",
+    "iso3": "THA",
+    "countryName": "Thailand",
+    "callingCode": "66",
+    "region": "Oceania",
+    "mcc": "520",
+    "active": true
+  },
+  {
+    "iso2": "TG",
+    "iso3": "TGO",
+    "countryName": "Togo",
+    "callingCode": "228",
+    "region": "Africa",
+    "mcc": "615",
+    "active": true
+  },
+  {
+    "iso2": "TK",
+    "iso3": "TKX",
+    "countryName": "Tokelau",
+    "callingCode": "0",
+    "region": "Oceania",
+    "mcc": "554",
+    "active": true
+  },
+  {
+    "iso2": "TO",
+    "iso3": "TON",
+    "countryName": "Tonga",
+    "callingCode": "676",
+    "region": "Oceania",
+    "mcc": "539",
+    "active": true
+  },
+  {
+    "iso2": "TT",
+    "iso3": "TTO",
+    "countryName": "Trinidad and Tobago",
+    "callingCode": "1868",
+    "region": "North America & Caribbean",
+    "mcc": "374",
+    "active": true
+  },
+  {
+    "iso2": "TN",
+    "iso3": "TUN",
+    "countryName": "Tunisia",
+    "callingCode": "216",
+    "region": "Africa",
+    "mcc": "605",
+    "active": true
+  },
+  {
+    "iso2": "TR",
+    "iso3": "TUR",
+    "countryName": "Turkey",
+    "callingCode": "90",
+    "region": "Europe",
+    "mcc": "286",
+    "active": true
+  },
+  {
+    "iso2": "TM",
+    "iso3": "TKM",
+    "countryName": "Turkmenistan",
+    "callingCode": "993",
+    "region": "Asia & Middle East",
+    "mcc": "438",
+    "active": true
+  },
+  {
+    "iso2": "TC",
+    "iso3": "TCA",
+    "countryName": "Turks and Caicos Islands",
+    "callingCode": "1649",
+    "region": "North America & Caribbean",
+    "mcc": "376",
+    "active": true
+  },
+  {
+    "iso2": "TV",
+    "iso3": "TUV",
+    "countryName": "Tuvalu",
+    "callingCode": "688",
+    "region": "Oceania",
+    "mcc": "553",
+    "active": true
+  },
+  {
+    "iso2": "UG",
+    "iso3": "UGA",
+    "countryName": "Uganda",
+    "callingCode": "256",
+    "region": "Africa",
+    "mcc": "641",
+    "active": true
+  },
+  {
+    "iso2": "UA",
+    "iso3": "UKR",
+    "countryName": "Ukraine",
+    "callingCode": "380",
+    "region": "Europe",
+    "mcc": "255",
+    "active": true
+  },
+  {
+    "iso2": "AE",
+    "iso3": "ARE",
+    "countryName": "United Arab Emirates",
+    "callingCode": "971",
+    "region": "Asia & Middle East",
+    "mcc": "424",
+    "active": true
+  },
+  {
+    "iso2": "GB",
+    "iso3": "GBR",
+    "countryName": "United Kingdom",
+    "callingCode": "44",
+    "region": "Europe",
+    "mcc": "234,235",
+    "active": true
+  },
+  {
+    "iso2": "US",
+    "iso3": "USA",
+    "countryName": "United States of America",
+    "callingCode": "1",
+    "region": "North America & Caribbean",
+    "mcc": "310,311,312,313,314,315,316",
+    "active": true
+  },
+  {
+    "iso2": "UY",
+    "iso3": "URY",
+    "countryName": "Uruguay",
+    "callingCode": "598",
+    "region": "South & Central America",
+    "mcc": "748",
+    "active": true
+  },
+  {
+    "iso2": "UZ",
+    "iso3": "UZB",
+    "countryName": "Uzbekistan",
+    "callingCode": "998",
+    "region": "Asia & Middle East",
+    "mcc": "434",
+    "active": true
+  },
+  {
+    "iso2": "VU",
+    "iso3": "VUT",
+    "countryName": "Vanuatu",
+    "callingCode": "678",
+    "region": "Oceania",
+    "mcc": "541",
+    "active": true
+  },
+  {
+    "iso2": "VE",
+    "iso3": "VEN",
+    "countryName": "Venezuela",
+    "callingCode": "58",
+    "region": "South & Central America",
+    "mcc": "734",
+    "active": true
+  },
+  {
+    "iso2": "VN",
+    "iso3": "VNM",
+    "countryName": "Vietnam",
+    "callingCode": "84",
+    "region": "Asia & Middle East",
+    "mcc": "452",
+    "active": true
+  },
+  {
+    "iso2": "WF",
+    "iso3": "WLF",
+    "countryName": "Wallis and Futuna",
+    "callingCode": "681",
+    "region": "Oceania",
+    "mcc": "543",
+    "active": true
+  },
+  {
+    "iso2": "YE",
+    "iso3": "YEM",
+    "countryName": "Yemen",
+    "callingCode": "967",
+    "region": "Asia & Middle East",
+    "mcc": "421",
+    "active": true
+  },
+  {
+    "iso2": "ZM",
+    "iso3": "ZMB",
+    "countryName": "Zambia",
+    "callingCode": "260",
+    "region": "Africa",
+    "mcc": "645",
+    "active": true
+  },
+  {
+    "iso2": "ZW",
+    "iso3": "ZWE",
+    "countryName": "Zimbabwe",
+    "callingCode": "263",
+    "region": "Africa",
+    "mcc": "648",
+    "active": true
+  }
+]

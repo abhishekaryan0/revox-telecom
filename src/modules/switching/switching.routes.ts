@@ -17,6 +17,15 @@ routingRouter.delete("/rules/:id/conditions/:conditionId", switchingController.d
 routingRouter.delete("/rules/:id", switchingController.deleteRule);
 routingRouter.post("/simulate", switchingController.simulateRoute);
 
+// 1B. OPERATOR MASTER DATABASE (/api/v1/routing/operator-master)
+routingRouter.get("/operator-master/countries", switchingController.getOperatorMasterCountries);
+routingRouter.get("/operator-master/countries/:countryId/operators", switchingController.getOperatorMasterCountryOperators);
+routingRouter.get("/operator-master/operators", switchingController.searchOperatorMasterOperators);
+routingRouter.patch("/operator-master/operators/:id/status", requireRole("SUPER_ADMIN"), switchingController.toggleOperatorMasterStatus);
+routingRouter.get("/operator-master/sync/status", switchingController.getOperatorMasterSyncStatus);
+routingRouter.post("/operator-master/import/preview", requireRole("SUPER_ADMIN"), switchingController.previewOperatorMasterImport);
+routingRouter.post("/operator-master/import/apply", requireRole("SUPER_ADMIN"), switchingController.applyOperatorMasterImport);
+
 // 2. ROUTE GROUPS ROUTER (/api/v1/route-groups)
 export const routeGroupRouter = Router();
 routeGroupRouter.use(...guard);

@@ -1,495 +1,400 @@
 import "dotenv/config";
-import pg from "pg";
-import bcrypt from "bcrypt";
-import crypto from "crypto";
-import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "../src/generated/prisma/client.js";
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+import { prisma } from "../src/lib/prisma.js";
 
-const isRds = (process.env.DATABASE_URL || "").includes("rds.amazonaws.com");
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
-const pool = new pg.Pool({
-  connectionString: process.env.DATABASE_URL!,
-  ssl: isRds ? { rejectUnauthorized: false } : undefined,
-});
-
-const adapter = new PrismaPg(pool);
-const prisma = new PrismaClient({ adapter });
-
-// Generate secure API Key ID and Secret for Customers
-function generateCustomerApiCredentialPair(environment = "live") {
-  const apiKeyId = `rev_${environment}_${crypto.randomBytes(12).toString("hex")}`;
-  const rawSecret = crypto.randomBytes(24).toString("base64url");
-  const apiSecret = `rev_sec_${rawSecret}`;
-  const secretHash = crypto.createHash("sha256").update(apiSecret.trim()).digest("hex");
-  const secretPrefix = apiSecret.slice(0, 14);
-
-  return {
-    apiKeyId,
-    apiSecret, // Returned ONLY ONCE upon creation
-    secretHash,
-    secretPrefix,
-  };
+interface SeedCountry {
+  iso2: string;
+  iso3: string;
+  countryName: string;
+  callingCode: string;
+  region?: string | null;
+  mcc: string;
+  active: boolean;
 }
 
-// Encrypt credentials at rest using AES-256-GCM
-function encryptCredential(plainText: string) {
-  const secret = process.env.SUPPLIER_ENCRYPTION_KEY || "revox_supplier_aes256_secret_key_32bytes_long!";
-  const key = crypto.createHash("sha256").update(secret).digest();
-  const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
-  let encrypted = cipher.update(plainText, "utf8", "hex");
-  encrypted += cipher.final("hex");
-  const authTag = cipher.getAuthTag().toString("hex");
-  return { encrypted, iv: iv.toString("hex"), authTag };
+interface SeedNetwork {
+  mcc: string;
+  mnc: string;
+  plmn: string;
+  countryIso2: string | null;
+  operatorName: string;
+  brandName?: string | null;
+  networkName?: string | null;
+  networkType: string;
+  assignmentStatus: string;
+  active: boolean;
+  tadig?: string | null;
+  sourceName: string;
+  sourceReference: string;
+  sourceUpdatedAt?: string | null;
 }
 
-async function main() {
-  console.log("Starting Prisma seed on AWS RDS PostgreSQL...");
-  const passwordHash = await bcrypt.hash("RevoxAdmin@2026", 12);
+interface SeedMetadata {
+  datasetName: string;
+  sourceName: string;
+  sourceUrl: string;
+  sourceLicense: string;
+  attributionText: string;
+  sourceDatasetUpdatedAt: string;
+  verificationDate: string;
+  countryRecordCount: number;
+  networkRecordCount: number;
+}
 
-  // 1. Primary Super Admin
-  const admin = await prisma.user.upsert({
-    where: { email: "admin@revoxtelecom.com" },
-    update: {
-      name: "Revox Super Admin",
-      passwordHash,
-      role: "SUPER_ADMIN",
-      status: "ACTIVE",
-    },
-    create: {
-      name: "Revox Super Admin",
-      email: "admin@revoxtelecom.com",
-      passwordHash,
-      role: "SUPER_ADMIN",
-      status: "ACTIVE",
-      phone: "+977-9800000000",
-    },
-  });
+const MCC_REGEX = /^[0-9]{3}$/;
+const MNC_REGEX = /^[0-9]{2,3}$/;
 
-  // 2. Test Super Admin
-  const testAdmin = await prisma.user.upsert({
-    where: { email: "revoxtelecome@test.com" },
-    update: {
-      name: "Test Admin",
-      passwordHash,
-      role: "SUPER_ADMIN",
-      status: "ACTIVE",
-    },
-    create: {
-      name: "Test Admin",
-      email: "revoxtelecome@test.com",
-      passwordHash,
-      role: "SUPER_ADMIN",
-      status: "ACTIVE",
-      phone: "+977-9800000001",
-    },
-  });
-
-  // 3. Seed Documented Supplier: EJOIN EIMS Gateway
-  // (Based strictly on EJOIN EIMS HTTP Development Spec)
-  const ejoinCode = "SUP-EJOIN-EIMS";
-  let ejoinSupplier = await prisma.supplier.findUnique({ where: { code: ejoinCode } });
-
-  const ejoinCreds = encryptCredential("123456"); // Sample password from EIMS spec page 2 ("account":"chenkc","password":"123456")
-
-  if (!ejoinSupplier) {
-    ejoinSupplier = await prisma.supplier.create({
-      data: {
-        code: ejoinCode,
-        name: "EJOIN EIMS Gateway",
-        companyName: "Ejoin Technology Co., Ltd.",
-        country: "International",
-        supportedDestinations: ["977*", "86*", "1*", "44*"],
-        protocol: "HTTP",
-        apiBaseUrl: "http://127.0.0.1:20003",
-        authMethod: "QUERY_PARAM",
-        status: "ACTIVE",
-        connectionStatus: "DISCONNECTED",
-        defaultCurrency: "USD",
-        tpsLimit: 200,
-        timeoutMs: 3500,
-        retryCount: 3,
-        dlrSupported: true,
-        balanceMonitoring: true,
-        currentTps: 0,
-        latencyMs: 0,
-        dailyTraffic: BigInt(0),
-        deliverySuccessRate: 100.0,
-        defaultSenderId: "REVOX",
-        notes: "Configured strictly according to EJOIN EIMS HTTP Development Spec. Default port 20003. Endpoints: /getbalance, /sendsms, /getreport, /getsms. Update IP to target live EIMS gateway.",
-        metadata: {
-          adapterType: "ejoin-eims",
-          defaultHttpPort: 20003,
-          docReference: "EJOIN EIMS HTTP DEVELOPMENT SPEC v1.0",
-        },
-        createdById: admin.id,
-        balance: {
-          create: {
-            balance: 99.99, // Matching sample reply from EIMS doc page 2: {"status":0, "balance":"99.990000", "gift":"50.00000"}
-            giftBalance: 50.0,
-            currency: "USD",
-            lowBalanceThreshold: 10.0,
-            lastCheckedAt: new Date(),
-            lastSyncStatus: "SUCCESS",
-          },
-        },
-        connections: {
-          create: [
-            {
-              name: "EIMS HTTP Ingress (Port 20003)",
-              protocol: "HTTP",
-              host: "127.0.0.1",
-              port: 20003,
-              endpointPath: "/sendsms",
-              status: "DISCONNECTED",
-              maxSessions: 10,
-              latencyMs: 42,
-            },
-          ],
-        },
-        endpoints: {
-          create: [
-            {
-              endpointType: "SEND_SMS",
-              name: "EIMS Send SMS",
-              httpMethod: "POST",
-              path: "/sendsms",
-              fullUrl: "http://127.0.0.1:20003/sendsms",
-              timeoutMs: 3500,
-            },
-            {
-              endpointType: "GET_BALANCE",
-              name: "EIMS Get Balance",
-              httpMethod: "GET",
-              path: "/getbalance",
-              fullUrl: "http://127.0.0.1:20003/getbalance",
-              timeoutMs: 3500,
-            },
-            {
-              endpointType: "GET_REPORT",
-              name: "EIMS Delivery Report Polling",
-              httpMethod: "GET",
-              path: "/getreport",
-              fullUrl: "http://127.0.0.1:20003/getreport",
-              timeoutMs: 3500,
-            },
-            {
-              endpointType: "GET_SMS",
-              name: "EIMS Incoming SMS Query",
-              httpMethod: "GET",
-              path: "/getsms",
-              fullUrl: "http://127.0.0.1:20003/getsms",
-              timeoutMs: 3500,
-            },
-          ],
-        },
-        dlrConfiguration: {
-          create: {
-            mode: "PUSH",
-            callbackUrl: "https://api.revoxtelecom.com/v1/supplier/dlr",
-            batchSize: 50,
-          },
-        },
-        credentials: {
-          create: {
-            authMethod: "QUERY_PARAM",
-            username: "chenkc",
-            encryptedPassword: ejoinCreds.encrypted,
-            iv: ejoinCreds.iv,
-            authTag: ejoinCreds.authTag,
-            isActive: true,
-          },
-        },
-        routes: {
-          create: [
-            {
-              routeName: "EIMS Direct Transit Route",
-              routeCode: "RT-EJOIN-DIR",
-              prefix: "977",
-              priority: 1,
-              weight: 100,
-              costPerSms: 0.0095,
-              status: "Active",
-            },
-          ],
-        },
-      },
-    });
-    console.log(`- Seeded initial supplier: ${ejoinSupplier.name} (${ejoinSupplier.code})`);
-  } else {
-    console.log(`- Supplier ${ejoinSupplier.name} (${ejoinSupplier.code}) already exists.`);
+function buildStableAssignmentKey(mcc: string, mnc: string, assignmentStatus: string, operatorName: string): string {
+  if (["OPERATIONAL", "ASSIGNED", "RESERVED", "TESTING", "UNKNOWN"].includes(assignmentStatus)) {
+    return `${mcc}:${mnc}:${assignmentStatus}`;
   }
+  const slug = operatorName
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .slice(0, 32);
+  return `${mcc}:${mnc}:${assignmentStatus}:${slug}`;
+}
 
-  // 4. Seed Documented Supplier: BulkSMSBD Gateway
-  // (Based strictly on BulkSMSBD HTTP Developer API specification)
-  const bulksmsCode = "SUP-BULKSMS-BD";
-  let bulksmsSupplier = await prisma.supplier.findUnique({ where: { code: bulksmsCode } });
-  const bulksmsCreds = encryptCredential("01671080188.UHeW7JmxASJY0Bw6xQ");
+export async function runSeed() {
+  const seedDataDir = path.join(__dirname, "seed-data");
+  const countries: SeedCountry[] = JSON.parse(fs.readFileSync(path.join(seedDataDir, "countries.json"), "utf8"));
+  const networks: SeedNetwork[] = JSON.parse(fs.readFileSync(path.join(seedDataDir, "mobile-networks.json"), "utf8"));
+  const metadata: SeedMetadata = JSON.parse(fs.readFileSync(path.join(seedDataDir, "metadata.json"), "utf8"));
 
-  if (!bulksmsSupplier) {
-    bulksmsSupplier = await prisma.supplier.create({
-      data: {
-        code: bulksmsCode,
-        name: "BulkSMSBD Gateway",
-        companyName: "Bulk SMS BD",
-        country: "Bangladesh",
-        supportedDestinations: ["880*"],
-        protocol: "HTTP",
-        apiBaseUrl: "https://isms.bulksmsbd.info",
-        authMethod: "API_KEY",
-        status: "ACTIVE",
-        connectionStatus: "CONNECTED",
-        defaultCurrency: "BDT",
-        tpsLimit: 100,
-        timeoutMs: 5000,
-        retryCount: 3,
-        dlrSupported: true,
-        balanceMonitoring: true,
-        currentTps: 0,
-        latencyMs: 140,
-        dailyTraffic: BigInt(0),
-        deliverySuccessRate: 100.0,
-        defaultSenderId: "8809604903051",
-        notes: "Configured strictly according to BulkSMSBD Developer API. Live balance check: /api/checkbalance. SMS dispatch: /api/sendsms. Registered Phone: 01671080188.",
-        metadata: {
-          adapterType: "bulksmsbd",
-          registeredPhone: "01671080188",
-          senderId: "8809604903051",
-          docReference: "BulkSMSBD Developer API",
-        },
-        createdById: admin.id,
-        balance: {
-          create: {
-            balance: 586.5,
-            giftBalance: 0,
-            currency: "BDT",
-            lowBalanceThreshold: 50.0,
-            lastCheckedAt: new Date(),
-            lastSyncStatus: "SUCCESS",
-          },
-        },
-        connections: {
-          create: [
-            {
-              name: "BulkSMSBD HTTPS REST Gateway",
-              protocol: "HTTP",
-              host: "isms.bulksmsbd.info",
-              port: 443,
-              endpointPath: "/api/sendsms",
-              status: "CONNECTED",
-              maxSessions: 10,
-              latencyMs: 140,
-            },
-          ],
-        },
-        endpoints: {
-          create: [
-            {
-              endpointType: "SEND_SMS",
-              name: "BulkSMSBD Send SMS",
-              httpMethod: "POST",
-              path: "/api/sendsms",
-              fullUrl: "https://isms.bulksmsbd.info/api/sendsms",
-              timeoutMs: 5000,
-            },
-            {
-              endpointType: "GET_BALANCE",
-              name: "BulkSMSBD Check Balance",
-              httpMethod: "GET",
-              path: "/api/checkbalance",
-              fullUrl: "https://isms.bulksmsbd.info/api/checkbalance",
-              timeoutMs: 5000,
-            },
-          ],
-        },
-        dlrConfiguration: {
-          create: {
-            mode: "PUSH",
-            callbackUrl: "https://api.revoxtelecom.com/v1/supplier/bulksmsbd/dlr",
-            batchSize: 50,
-          },
-        },
-        credentials: {
-          create: {
-            authMethod: "API_KEY",
-            username: "01671080188",
-            encryptedApiKey: bulksmsCreds.encrypted,
-            iv: bulksmsCreds.iv,
-            authTag: bulksmsCreds.authTag,
-            isActive: true,
-          },
-        },
-        routes: {
-          create: [
-            {
-              routeName: "Bangladesh Direct Gateway",
-              routeCode: "RT-BD-DIRECT",
-              prefix: "880",
-              priority: 1,
-              weight: 100,
-              costPerSms: 0.35,
-              status: "Active",
-            },
-          ],
-        },
-      },
-    });
-    console.log(`- Seeded initial supplier: ${bulksmsSupplier.name} (${bulksmsSupplier.code})`);
-  } else {
-    console.log(`- Supplier ${bulksmsSupplier.name} (${bulksmsSupplier.code}) already exists.`);
-  }
+  const now = new Date();
+  const sourcePubDate = metadata.sourceDatasetUpdatedAt ? new Date(metadata.sourceDatasetUpdatedAt) : now;
 
-  // 5. Ensure NO dummy/mock/fictional suppliers exist in the database
-  // Only genuine documented suppliers provided by user are allowed
-  const legitimateCodes = [ejoinCode, bulksmsCode];
-  const deletedDummies = await prisma.supplier.deleteMany({
-    where: {
-      code: {
-        notIn: legitimateCodes,
-      },
-    },
-  });
-  if (deletedDummies.count > 0) {
-    console.log(`- Cleaned ${deletedDummies.count} dummy/unauthorized supplier records.`);
-  }
+  // -------------------------------------------------------------------------
+  // 1. VALIDATE & SEED COUNTRIES (IDEMPOTENT)
+  // -------------------------------------------------------------------------
+  const existingCountries = await prisma.mobileCountry.findMany();
+  const countryByIso2 = new Map(existingCountries.map((c) => [c.iso2.toUpperCase(), c]));
+  const countryByIso3 = new Map(existingCountries.map((c) => [c.iso3.toUpperCase(), c]));
 
-  // 6. Seed Exactly ONE Genuine Customer: Aryan
-  const aryanCode = "CUST-ARYAN-01";
-  let aryanCustomer = await prisma.customer.findUnique({ where: { customerCode: aryanCode } });
+  const countriesToCreate: any[] = [];
+  const countriesToUpdate: Array<{ id: string; data: any }> = [];
+  let countriesCreated = 0;
+  let countriesUpdated = 0;
 
-  if (!aryanCustomer) {
-    const credPair = generateCustomerApiCredentialPair("live");
-    aryanCustomer = await prisma.customer.create({
-      data: {
-        customerCode: aryanCode,
-        displayName: "Aryan",
-        companyName: "Aryan",
-        country: "International",
-        billingCurrency: "USD",
-        connectionType: "HTTP",
-        accountStatus: "ACTIVE",
-        creditLimit: 0,
-        maximumTPS: 50,
-        notes: "Wholesale SMS Gateway customer Aryan. Provisioned with HTTP API credentials.",
-        createdById: admin.id,
-        apiConfiguration: {
-          create: {
-            apiStatus: "ACTIVE",
-            apiVersion: "v1",
-            allowedPermissions: ["SEND_SMS", "QUERY_STATUS", "QUERY_BALANCE", "QUERY_PROFILE"],
-            maximumTps: 50,
-            rateLimitPerMinute: 1200,
-            dailyTrafficLimit: BigInt(0),
-            ipWhitelistEnabled: false,
-          },
-        },
-        wallet: {
-          create: {
-            balance: 0.0,
-            currency: "USD",
-            reservedBalance: 0.0,
-          },
-        },
-        apiCredentials: {
-          create: {
-            name: "Primary HTTP API Key",
-            apiKeyId: credPair.apiKeyId,
-            secretHash: credPair.secretHash,
-            secretPrefix: credPair.secretPrefix,
-            status: "ACTIVE",
-          },
-        },
-      },
-    });
-    console.log(`- Seeded initial customer: ${aryanCustomer.displayName} (${aryanCustomer.customerCode})`);
-    console.log(`\n=================================================================`);
-    console.log(`[ONE-TIME DISPLAY] CUSTOMER API CREDENTIALS GENERATED FOR: Aryan`);
-    console.log(`Customer Code: ${aryanCustomer.customerCode}`);
-    console.log(`API Key ID:    ${credPair.apiKeyId}`);
-    console.log(`API Secret:    ${credPair.apiSecret}`);
-    console.log(`Authorization: Bearer ${credPair.apiSecret}`);
-    console.log(`(Store this secret securely. It is hashed in PostgreSQL and cannot be retrieved again)`);
-    console.log(`=================================================================\n`);
-  } else {
-    console.log(`- Customer ${aryanCustomer.displayName} (${aryanCustomer.customerCode}) already exists.`);
-  }
+  for (const c of countries) {
+    const iso2 = c.iso2.trim().toUpperCase();
+    const iso3 = c.iso3.trim().toUpperCase();
+    const existing = countryByIso2.get(iso2) || countryByIso3.get(iso3);
 
-  // Ensure NO other dummy/sample customers exist
-  const deletedDummyCustomers = await prisma.customer.deleteMany({
-    where: {
-      customerCode: {
-        not: aryanCode,
-      },
-    },
-  });
-  if (deletedDummyCustomers.count > 0) {
-    console.log(`- Removed ${deletedDummyCustomers.count} unauthorized/dummy customer records.`);
-  }
-
-  // 7. Seed Exactly ONE Test Sender ID: REVOXTEST (Section 10 Compliance)
-  if (process.env.NODE_ENV !== "production") {
-    const existingTestSender = await prisma.senderId.findFirst({
-      where: { senderId: "REVOXTEST" },
-    });
-
-    if (!existingTestSender) {
-      await prisma.senderId.create({
-        data: {
-          senderId: "REVOXTEST",
-          displayName: "RevoxTelecom Test Sender",
-          description: "Test-only sender identity for validating the Sender ID Management module.",
-          senderType: "ALPHANUMERIC",
-          messageCategory: "OTP",
-          approvalStatus: "TEST_ONLY",
-          operationalStatus: "INACTIVE",
-          isTest: true,
-          isProductionEligible: false,
-          countryCode: null,
-          registrationReference: null,
-          approvalDate: null,
-          expiryDate: null,
-          internalNotes: "System test seed. Strictly non-production.",
-          createdBy: admin.id,
-        },
+    if (!existing) {
+      countriesToCreate.push({
+        countryName: c.countryName.trim(),
+        iso2,
+        iso3,
+        callingCode: c.callingCode.trim() || "0",
+        mcc: c.mcc.trim() || "000",
+        status: c.active ? "ACTIVE" : "INACTIVE",
+        active: Boolean(c.active),
+        isShared: false,
       });
-      console.log("- Seeded exactly one test-only sender ID: REVOXTEST (TEST_ONLY, INACTIVE).");
+      countriesCreated++;
     } else {
-      await prisma.senderId.update({
-        where: { id: existingTestSender.id },
-        data: {
-          displayName: "RevoxTelecom Test Sender",
-          description: "Test-only sender identity for validating the Sender ID Management module.",
-          senderType: "ALPHANUMERIC",
-          messageCategory: "OTP",
-          approvalStatus: "TEST_ONLY",
-          operationalStatus: "INACTIVE",
-          isTest: true,
-          isProductionEligible: false,
-        },
-      });
-      console.log("- Verified test sender ID REVOXTEST already exists (idempotently preserved).");
+      const changed =
+        existing.countryName !== c.countryName.trim() ||
+        existing.mcc !== c.mcc.trim() ||
+        existing.active !== Boolean(c.active) ||
+        (existing.callingCode === "0" && c.callingCode !== "0");
+      if (changed) {
+        countriesToUpdate.push({
+          id: existing.id,
+          data: {
+            countryName: c.countryName.trim(),
+            callingCode: existing.callingCode && existing.callingCode !== "0" ? existing.callingCode : c.callingCode.trim() || "0",
+            mcc: c.mcc.trim() || existing.mcc,
+            active: Boolean(c.active),
+            status: c.active ? "ACTIVE" : "INACTIVE",
+          },
+        });
+        countriesUpdated++;
+      }
     }
   }
 
-  // 8. Record Audit Log
-  await prisma.auditLog.create({
+  if (countriesToCreate.length > 0) {
+    await prisma.mobileCountry.createMany({ data: countriesToCreate, skipDuplicates: true });
+  }
+  for (let i = 0; i < countriesToUpdate.length; i += 20) {
+    const chunk = countriesToUpdate.slice(i, i + 20);
+    await Promise.all(chunk.map((u) => prisma.mobileCountry.update({ where: { id: u.id }, data: u.data })));
+  }
+
+  // Reload canonical country map
+  const allCountries = await prisma.mobileCountry.findMany();
+  const countryIdMap = new Map(allCountries.map((c) => [c.iso2.toUpperCase(), c.id]));
+
+  // -------------------------------------------------------------------------
+  // 2. VALIDATE & SEED MOBILE NETWORKS (IDEMPOTENT, PRESERVING POLICY FKS)
+  // -------------------------------------------------------------------------
+  const existingNetworks = await prisma.mobileNetwork.findMany();
+  const networkByKey = new Map<string, (typeof existingNetworks)[0]>();
+  const networkByPlmn = new Map<string, (typeof existingNetworks)[0]>();
+
+  for (const n of existingNetworks) {
+    if (n.assignmentKey) networkByKey.set(n.assignmentKey, n);
+    // Track primary active/existing record by MCC:MNC to prevent duplicates when migrating from ASSIGNED -> OPERATIONAL
+    if (!networkByPlmn.has(`${n.mcc}:${n.mnc}`)) {
+      networkByPlmn.set(`${n.mcc}:${n.mnc}`, n);
+    }
+  }
+
+  let invalidMccCount = 0;
+  let invalidMncCount = 0;
+  let missingCountryRefs = 0;
+  let duplicateAssignments = 0;
+  let leadingZeroCount = 0;
+  let missingSourceAttribution = 0;
+
+  let networksCreated = 0;
+  let networksUpdated = 0;
+  let operationalCount = 0;
+  let nonOperationalCount = 0;
+  let reservedCount = 0;
+  let testingCount = 0;
+  let unknownCount = 0;
+  let sharedMccCount = 0;
+
+  const seenKeys = new Set<string>();
+  const networksToCreate: any[] = [];
+  const networksToUpdate: Array<{ id: string; data: any }> = [];
+
+  for (const n of networks) {
+    const mcc = String(n.mcc ?? "").trim();
+    const mnc = String(n.mnc ?? "").trim();
+
+    if (!MCC_REGEX.test(mcc)) {
+      invalidMccCount++;
+      continue;
+    }
+    if (!MNC_REGEX.test(mnc)) {
+      invalidMncCount++;
+      continue;
+    }
+    if (mnc.startsWith("0")) {
+      leadingZeroCount++;
+    }
+    if (!n.sourceName || !n.sourceReference) {
+      missingSourceAttribution++;
+    }
+
+    let mobileCountryId: string | null = null;
+    if (n.countryIso2) {
+      mobileCountryId = countryIdMap.get(n.countryIso2.trim().toUpperCase()) || null;
+      if (!mobileCountryId) {
+        missingCountryRefs++;
+        continue;
+      }
+    } else {
+      sharedMccCount++;
+    }
+
+    const status = (n.assignmentStatus || "UNKNOWN").trim().toUpperCase();
+    const key = buildStableAssignmentKey(mcc, mnc, status, n.operatorName);
+    if (seenKeys.has(key)) {
+      duplicateAssignments++;
+      continue;
+    }
+    seenKeys.add(key);
+
+    if (status === "OPERATIONAL") operationalCount++;
+    else if (status === "RESERVED") reservedCount++;
+    else if (status === "TESTING") testingCount++;
+    else if (status === "UNKNOWN") unknownCount++;
+    else nonOperationalCount++;
+
+    const isActive = Boolean(n.active) && status === "OPERATIONAL";
+    const opName = n.operatorName.trim();
+    const brandName = n.brandName?.trim() || null;
+    const netName = n.networkName?.trim() || brandName;
+    const netType = (n.networkType || "MOBILE").trim().toUpperCase();
+
+    const existing = networkByKey.get(key) || networkByPlmn.get(`${mcc}:${mnc}`);
+    if (!existing) {
+      networksToCreate.push({
+        mobileCountryId,
+        operatorName: opName,
+        networkName: netName,
+        brandName,
+        mcc,
+        mnc,
+        networkType: netType,
+        assignmentStatus: status,
+        assignmentKey: key,
+        status: isActive ? "ACTIVE" : "INACTIVE",
+        isActive,
+        sourceName: n.sourceName,
+        sourceReference: n.sourceReference,
+        sourcePublicationDate: n.sourceUpdatedAt ? new Date(n.sourceUpdatedAt) : sourcePubDate,
+        lastVerifiedAt: now,
+        effectiveTo: isActive ? null : now,
+      });
+      networksCreated++;
+    } else {
+      // Do not overwrite manual administrator overrides during seed
+      if (existing.sourceName === "ADMIN_OVERRIDE") {
+        continue;
+      }
+      const changed =
+        existing.operatorName !== opName ||
+        (existing.brandName || null) !== brandName ||
+        existing.networkType !== netType ||
+        existing.assignmentStatus !== status ||
+        existing.assignmentKey !== key ||
+        existing.isActive !== isActive ||
+        existing.mobileCountryId !== mobileCountryId ||
+        existing.sourceName !== n.sourceName;
+
+      if (changed) {
+        networksToUpdate.push({
+          id: existing.id,
+          data: {
+            mobileCountryId,
+            operatorName: opName,
+            networkName: netName,
+            brandName,
+            networkType: netType,
+            assignmentStatus: status,
+            assignmentKey: key,
+            status: isActive ? "ACTIVE" : "INACTIVE",
+            isActive,
+            sourceName: n.sourceName,
+            sourceReference: n.sourceReference,
+            sourcePublicationDate: n.sourceUpdatedAt ? new Date(n.sourceUpdatedAt) : sourcePubDate,
+            lastVerifiedAt: now,
+            effectiveTo: isActive ? null : existing.effectiveTo || now,
+          },
+        });
+        networksUpdated++;
+      }
+    }
+  }
+
+  if (invalidMccCount > 0 || invalidMncCount > 0 || missingCountryRefs > 0) {
+    console.error("CRITICAL SEED VALIDATION FAILURE:", {
+      invalidMccCount,
+      invalidMncCount,
+      missingCountryRefs,
+    });
+    process.exit(1);
+  }
+
+  // Batch insert new networks in chunks of 500
+  for (let i = 0; i < networksToCreate.length; i += 500) {
+    await prisma.mobileNetwork.createMany({
+      data: networksToCreate.slice(i, i + 500),
+      skipDuplicates: true,
+    });
+  }
+
+  // Batch update existing networks in chunks of 25
+  for (let i = 0; i < networksToUpdate.length; i += 25) {
+    const chunk = networksToUpdate.slice(i, i + 25);
+    await Promise.all(chunk.map((u) => prisma.mobileNetwork.update({ where: { id: u.id }, data: u.data })));
+  }
+
+  const totalImportedNetworks = networksCreated + networksUpdated + (networks.length - networksCreated - networksUpdated);
+
+  // Record sync log
+  await prisma.operatorMasterSyncLog.create({
     data: {
-      userId: admin.id,
-      action: "SEED_DATABASE",
-      details: "Seeded initial suppliers (EJOIN, BulkSMSBD), genuine customer Aryan, and REVOXTEST",
-      ipAddress: "127.0.0.1",
+      sourceName: metadata.sourceName,
+      sourceReference: metadata.sourceUrl,
+      sourceVersion: metadata.sourceDatasetUpdatedAt,
+      status: "COMPLETED",
+      totalProcessed: networks.length,
+      addedCount: networksCreated,
+      updatedCount: networksUpdated,
+      reclaimedCount: nonOperationalCount,
+      unchangedCount: networks.length - networksCreated - networksUpdated,
+      errorCount: invalidMccCount + invalidMncCount + missingCountryRefs,
+      summaryJson: {
+        countriesTotal: countries.length,
+        countriesCreated,
+        countriesUpdated,
+        operationalCount,
+        nonOperationalCount,
+        reservedCount,
+        testingCount,
+        unknownCount,
+        sharedMccCount,
+      },
+      performedBy: "PRISMA_SEED",
+      completedAt: now,
     },
   });
 
-  console.log("Prisma seed executed successfully!");
+  console.log("\n==================================================");
+  console.log("MCC/MNC SEED SUMMARY");
+  console.log("==================================================");
+  console.log("Countries:");
+  console.log(`- Total imported: ${countries.length}`);
+  console.log(`- Total created:  ${countriesCreated}`);
+  console.log(`- Total updated:  ${countriesUpdated}`);
+  console.log("\nNetworks:");
+  console.log(`- Total imported:         ${totalImportedNetworks}`);
+  console.log(`- Total created:          ${networksCreated}`);
+  console.log(`- Total updated:          ${networksUpdated}`);
+  console.log(`- Operational records:    ${operationalCount}`);
+  console.log(`- Non-operational:        ${nonOperationalCount}`);
+  console.log(`- Reserved records:       ${reservedCount}`);
+  console.log(`- Testing records:        ${testingCount}`);
+  console.log(`- Unknown-status records: ${unknownCount}`);
+  console.log(`- Shared MCC records:     ${sharedMccCount}`);
+  console.log("\nValidation:");
+  console.log(`- Invalid MCC records:         ${invalidMccCount}`);
+  console.log(`- Invalid MNC records:         ${invalidMncCount}`);
+  console.log(`- Missing country references:  ${missingCountryRefs}`);
+  console.log(`- Duplicate assignments:       ${duplicateAssignments}`);
+  console.log(`- Leading-zero MNCs preserved: ${leadingZeroCount}`);
+  console.log(`- Missing source attribution:  ${missingSourceAttribution}`);
+  console.log("==================================================\n");
+
+  return {
+    countriesTotal: countries.length,
+    countriesCreated,
+    countriesUpdated,
+    networksTotal: networks.length,
+    networksCreated,
+    networksUpdated,
+    operationalCount,
+    nonOperationalCount,
+    reservedCount,
+    testingCount,
+    unknownCount,
+    sharedMccCount,
+    invalidMccCount,
+    invalidMncCount,
+    missingCountryRefs,
+    duplicateAssignments,
+    leadingZeroCount,
+    missingSourceAttribution,
+  };
 }
 
-main()
-  .catch((e) => {
-    console.error("Seed failed:", e);
-    process.exit(1);
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
-    await pool.end();
-  });
+// Run directly when invoked via CLI (`npx prisma db seed` / `npm run prisma:seed`)
+const isDirectExecution =
+  Boolean(process.argv[1]) &&
+  /[/\\]seed\.(ts|js)$/.test(process.argv[1]);
+
+if (isDirectExecution) {
+  runSeed()
+    .then(async () => {
+      await prisma.$disconnect();
+      process.exit(0);
+    })
+    .catch(async (err) => {
+      console.error("Seed failed:", err);
+      await prisma.$disconnect();
+      process.exit(1);
+    });
+}

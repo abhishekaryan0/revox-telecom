@@ -1375,37 +1375,78 @@ model MobileCountry {
   callingCode String   @map("calling_code")
   mcc         String
   status      String   @default("ACTIVE")
+  active      Boolean  @default(true)
+  isShared    Boolean  @default(false) @map("is_shared")
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
-  networks    MobileNetwork[]
-  prefixes    MobileNumberPrefix[]
+  networks          MobileNetwork[]
+  prefixes          MobileNumberPrefix[]
+  routingConditions RoutingCondition[]
 
   @@index([callingCode])
   @@index([mcc])
+  @@index([active])
   @@map("mobile_countries")
 }
 
 model MobileNetwork {
-  id              String        @id @default(uuid())
-  mobileCountryId String        @map("mobile_country_id")
-  country         MobileCountry @relation(fields: [mobileCountryId], references: [id], onDelete: Cascade)
-  operatorName    String        @map("operator_name")
-  networkName     String?       @map("network_name")
-  mcc             String
-  mnc             String
-  status          String        @default("ACTIVE")
-  effectiveFrom   DateTime      @default(now()) @map("effective_from")
-  effectiveTo     DateTime?     @map("effective_to")
-  createdAt       DateTime      @default(now()) @map("created_at")
-  updatedAt       DateTime      @updatedAt @map("updated_at")
+  id                    String         @id @default(uuid())
+  mobileCountryId       String?        @map("mobile_country_id")
+  country               MobileCountry? @relation(fields: [mobileCountryId], references: [id], onDelete: SetNull)
+  operatorName          String         @map("operator_name")
+  networkName           String?        @map("network_name")
+  brandName             String?        @map("brand_name")
+  mcc                   String         @db.VarChar(3)
+  mnc                   String         @db.VarChar(3)
+  networkType           String         @default("MOBILE") @map("network_type")
+  assignmentStatus      String         @default("ASSIGNED") @map("assignment_status")
+  assignmentKey         String?        @unique @map("assignment_key")
+  status                String         @default("ACTIVE")
+  isActive              Boolean        @default(true) @map("is_active")
+  sourceName            String         @default("ITU-T E.212") @map("source_name")
+  sourceReference       String?        @map("source_reference")
+  sourcePublicationDate DateTime?      @map("source_publication_date")
+  lastVerifiedAt        DateTime?      @map("last_verified_at")
+  effectiveFrom         DateTime       @default(now()) @map("effective_from")
+  effectiveTo           DateTime?      @map("effective_to")
+  createdAt             DateTime       @default(now()) @map("created_at")
+  updatedAt             DateTime       @updatedAt @map("updated_at")
 
-  prefixes        MobileNumberPrefix[]
+  prefixes          MobileNumberPrefix[]
+  routingConditions RoutingCondition[]
 
-  @@unique([mcc, mnc])
   @@index([mobileCountryId])
   @@index([mcc])
+  @@index([mnc])
+  @@index([mcc, mnc])
+  @@index([operatorName])
+  @@index([isActive])
+  @@index([assignmentStatus])
   @@map("mobile_networks")
+}
+
+model OperatorMasterSyncLog {
+  id              String    @id @default(uuid())
+  sourceName      String    @map("source_name")
+  sourceReference String?   @map("source_reference")
+  sourceVersion   String?   @map("source_version")
+  status          String    @default("COMPLETED") // PREVIEW | COMPLETED | FAILED
+  totalProcessed  Int       @default(0) @map("total_processed")
+  addedCount      Int       @default(0) @map("added_count")
+  updatedCount    Int       @default(0) @map("updated_count")
+  reclaimedCount  Int       @default(0) @map("reclaimed_count")
+  unchangedCount  Int       @default(0) @map("unchanged_count")
+  errorCount      Int       @default(0) @map("error_count")
+  errorsJson      Json?     @map("errors_json")
+  summaryJson     Json?     @map("summary_json")
+  performedBy     String?   @map("performed_by")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  completedAt     DateTime? @map("completed_at")
+
+  @@index([status])
+  @@index([createdAt])
+  @@map("operator_master_sync_logs")
 }
 
 model MobileNumberPrefix {
@@ -1500,25 +1541,34 @@ model RoutingRule {
 }
 
 model RoutingCondition {
-  id            String      @id @default(uuid())
-  routingRuleId String      @map("routing_rule_id")
-  routingRule   RoutingRule @relation(fields: [routingRuleId], references: [id], onDelete: Cascade)
-  conditionType String      @map("condition_type")
-  operator      String      @default("EQUALS")
-  value         String
-  logicGate     String      @default("AND") @map("logic_gate")
-  mcc           String?     @db.VarChar(3)
-  mnc           String?     @db.VarChar(3)
-  matchMode     String?     @map("match_mode")
-  operatorName  String?     @map("operator_name")
-  country       String?     @db.VarChar(100)
-  priority      Int         @default(1)
-  isActive      Boolean     @default(true) @map("is_active")
-  createdAt     DateTime    @default(now()) @map("created_at")
-  updatedAt     DateTime    @default(now()) @updatedAt @map("updated_at")
+  id                   String         @id @default(uuid())
+  routingRuleId        String         @map("routing_rule_id")
+  routingRule          RoutingRule    @relation(fields: [routingRuleId], references: [id], onDelete: Cascade)
+  conditionType        String         @map("condition_type")
+  operator             String         @default("EQUALS")
+  value                String
+  logicGate            String         @default("AND") @map("logic_gate")
+  mobileNetworkId      String?        @map("mobile_network_id")
+  mobileNetwork        MobileNetwork? @relation(fields: [mobileNetworkId], references: [id], onDelete: SetNull)
+  mobileCountryId      String?        @map("mobile_country_id")
+  mobileCountry        MobileCountry? @relation(fields: [mobileCountryId], references: [id], onDelete: SetNull)
+  mcc                  String?        @db.VarChar(3)
+  mnc                  String?        @db.VarChar(3)
+  mccSnapshot          String?        @map("mcc_snapshot") @db.VarChar(3)
+  mncSnapshot          String?        @map("mnc_snapshot") @db.VarChar(3)
+  operatorNameSnapshot String?        @map("operator_name_snapshot")
+  matchMode            String?        @map("match_mode")
+  operatorName         String?        @map("operator_name")
+  country              String?        @db.VarChar(100)
+  priority             Int            @default(1)
+  isActive             Boolean        @default(true) @map("is_active")
+  createdAt            DateTime       @default(now()) @map("created_at")
+  updatedAt            DateTime       @default(now()) @updatedAt @map("updated_at")
 
   @@unique([routingRuleId, conditionType, value])
   @@index([routingRuleId])
+  @@index([mobileNetworkId])
+  @@index([mobileCountryId])
   @@index([mcc, mnc])
   @@index([conditionType])
   @@map("routing_conditions")

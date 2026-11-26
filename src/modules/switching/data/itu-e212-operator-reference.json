@@ -1,0 +1,121 @@
+{
+  "sourceName": "ITU-T Recommendation E.212",
+  "sourceReference": "ITU Operational Bulletin No. 1295 / National Numbering Plans",
+  "sourceVersion": "2026.11-E212-REF",
+  "sourcePublicationDate": "2026-10-15T00:00:00.000Z",
+  "countries": [
+    { "iso2": "BD", "iso3": "BGD", "countryName": "Bangladesh", "callingCode": "880", "mcc": "470", "isShared": false },
+    { "iso2": "NP", "iso3": "NPL", "countryName": "Nepal", "callingCode": "977", "mcc": "429", "isShared": false },
+    { "iso2": "IN", "iso3": "IND", "countryName": "India", "callingCode": "91", "mcc": "404,405", "isShared": false },
+    { "iso2": "US", "iso3": "USA", "countryName": "United States", "callingCode": "1", "mcc": "310,311,312", "isShared": false },
+    { "iso2": "GB", "iso3": "GBR", "countryName": "United Kingdom", "callingCode": "44", "mcc": "234,235", "isShared": false },
+    { "iso2": "PK", "iso3": "PAK", "countryName": "Pakistan", "callingCode": "92", "mcc": "410", "isShared": false },
+    { "iso2": "LK", "iso3": "LKA", "countryName": "Sri Lanka", "callingCode": "94", "mcc": "413", "isShared": false },
+    { "iso2": "AE", "iso3": "ARE", "countryName": "United Arab Emirates", "callingCode": "971", "mcc": "424", "isShared": false },
+    { "iso2": "SA", "iso3": "SAU", "countryName": "Saudi Arabia", "callingCode": "966", "mcc": "420", "isShared": false },
+    { "iso2": "SG", "iso3": "SGP", "countryName": "Singapore", "callingCode": "65", "mcc": "525", "isShared": false },
+    { "iso2": "MY", "iso3": "MYS", "countryName": "Malaysia", "callingCode": "60", "mcc": "502", "isShared": false },
+    { "iso2": "DE", "iso3": "DEU", "countryName": "Germany", "callingCode": "49", "mcc": "262", "isShared": false },
+    { "iso2": "CA", "iso3": "CAN", "countryName": "Canada", "callingCode": "1", "mcc": "302", "isShared": false },
+    { "iso2": "AU", "iso3": "AUS", "countryName": "Australia", "callingCode": "61", "mcc": "505", "isShared": false },
+    { "iso2": "QA", "iso3": "QAT", "countryName": "Qatar", "callingCode": "974", "mcc": "427", "isShared": false },
+    { "iso2": "KW", "iso3": "KWT", "countryName": "Kuwait", "callingCode": "965", "mcc": "419", "isShared": false },
+    { "iso2": "OM", "iso3": "OMN", "countryName": "Oman", "callingCode": "968", "mcc": "422", "isShared": false }
+  ],
+  "operators": [
+    { "countryIso2": "BD", "mcc": "470", "mnc": "01", "operatorName": "Grameenphone Ltd.", "brandName": "Grameenphone", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "BD", "mcc": "470", "mnc": "02", "operatorName": "Robi Axiata Limited", "brandName": "Robi / Airtel", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "BD", "mcc": "470", "mnc": "03", "operatorName": "Banglalink Digital Communications Ltd.", "brandName": "Banglalink", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "BD", "mcc": "470", "mnc": "04", "operatorName": "Teletalk Bangladesh Ltd.", "brandName": "Teletalk", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "BD", "mcc": "470", "mnc": "05", "operatorName": "Pacific Bangladesh Telecom Limited", "brandName": "Citycell", "networkType": "MOBILE", "assignmentStatus": "RECLAIMED" },
+    { "countryIso2": "BD", "mcc": "470", "mnc": "07", "operatorName": "Airtel Bangladesh Limited (Merged)", "brandName": "Airtel BD", "networkType": "MOBILE", "assignmentStatus": "HISTORICAL" },
+
+    { "countryIso2": "NP", "mcc": "429", "mnc": "01", "operatorName": "Nepal Telecom (NTC)", "brandName": "Namaste Mobile", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "NP", "mcc": "429", "mnc": "02", "operatorName": "Ncell Axiata", "brandName": "Ncell", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "NP", "mcc": "429", "mnc": "03", "operatorName": "Nepal Telecom CDMA", "brandName": "Sky Phone", "networkType": "MOBILE", "assignmentStatus": "HISTORICAL" },
+    { "countryIso2": "NP", "mcc": "429", "mnc": "04", "operatorName": "Smart Telecom Pvt. Ltd.", "brandName": "SmartCell", "networkType": "MOBILE", "assignmentStatus": "RECLAIMED" },
+
+    { "countryIso2": "IN", "mcc": "404", "mnc": "10", "operatorName": "Bharti Airtel Limited (Delhi)", "brandName": "Airtel", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "IN", "mcc": "404", "mnc": "45", "operatorName": "Bharti Airtel Limited (Karnataka)", "brandName": "Airtel", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "IN", "mcc": "404", "mnc": "20", "operatorName": "Vodafone Idea Limited (Mumbai)", "brandName": "Vi", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "IN", "mcc": "404", "mnc": "11", "operatorName": "Vodafone Idea Limited (Delhi)", "brandName": "Vi", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "IN", "mcc": "404", "mnc": "34", "operatorName": "Bharat Sanchar Nigam Limited", "brandName": "BSNL", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "IN", "mcc": "404", "mnc": "68", "operatorName": "Mahanagar Telephone Nigam Ltd.", "brandName": "MTNL Dolphin", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "IN", "mcc": "404", "mnc": "17", "operatorName": "Aircel Limited", "brandName": "Aircel", "networkType": "MOBILE", "assignmentStatus": "RECLAIMED" },
+    { "countryIso2": "IN", "mcc": "405", "mnc": "840", "operatorName": "Reliance Jio Infocomm Limited", "brandName": "Jio", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "IN", "mcc": "405", "mnc": "854", "operatorName": "Reliance Jio Infocomm (Andhra Pradesh)", "brandName": "Jio", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "IN", "mcc": "405", "mnc": "874", "operatorName": "Reliance Jio Infocomm (West Bengal)", "brandName": "Jio", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+
+    { "countryIso2": "US", "mcc": "310", "mnc": "004", "operatorName": "Cellco Partnership dba Verizon Wireless", "brandName": "Verizon", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "US", "mcc": "310", "mnc": "010", "operatorName": "MCI / Verizon Business", "brandName": "Verizon", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "US", "mcc": "310", "mnc": "260", "operatorName": "T-Mobile USA, Inc.", "brandName": "T-Mobile", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "US", "mcc": "310", "mnc": "410", "operatorName": "AT&T Mobility LLC", "brandName": "AT&T", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "US", "mcc": "311", "mnc": "480", "operatorName": "Verizon Wireless (LTE)", "brandName": "Verizon", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "US", "mcc": "312", "mnc": "530", "operatorName": "Sprint Spectrum (Merged)", "brandName": "Sprint", "networkType": "MOBILE", "assignmentStatus": "HISTORICAL" },
+
+    { "countryIso2": "GB", "mcc": "234", "mnc": "00", "operatorName": "Network Rail Infrastructure Ltd", "brandName": "Network Rail GSM-R", "networkType": "RAILWAY", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "GB", "mcc": "234", "mnc": "10", "operatorName": "Telefónica UK Limited", "brandName": "O2 UK", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "GB", "mcc": "234", "mnc": "15", "operatorName": "Vodafone Limited", "brandName": "Vodafone UK", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "GB", "mcc": "234", "mnc": "20", "operatorName": "Hutchison 3G UK Limited", "brandName": "Three UK", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "GB", "mcc": "234", "mnc": "30", "operatorName": "EE Limited", "brandName": "EE (T-Mobile)", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "GB", "mcc": "235", "mnc": "91", "operatorName": "Vodafone Limited (235)", "brandName": "Vodafone UK", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+
+    { "countryIso2": "PK", "mcc": "410", "mnc": "01", "operatorName": "Pakistan Mobile Communications Ltd", "brandName": "Jazz", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "PK", "mcc": "410", "mnc": "03", "operatorName": "Pak Telecom Mobile Limited", "brandName": "Ufone", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "PK", "mcc": "410", "mnc": "04", "operatorName": "China Mobile Pakistan", "brandName": "Zong", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "PK", "mcc": "410", "mnc": "06", "operatorName": "Telenor Pakistan", "brandName": "Telenor", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+
+    { "countryIso2": "LK", "mcc": "413", "mnc": "01", "operatorName": "Mobitel (Pvt) Limited", "brandName": "SLT-Mobitel", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "LK", "mcc": "413", "mnc": "02", "operatorName": "Dialog Axiata PLC", "brandName": "Dialog", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "LK", "mcc": "413", "mnc": "08", "operatorName": "Hutchison Telecommunications Lanka", "brandName": "Hutch", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+
+    { "countryIso2": "AE", "mcc": "424", "mnc": "02", "operatorName": "Emirates Telecommunications Group", "brandName": "etisalat by e&", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "AE", "mcc": "424", "mnc": "03", "operatorName": "Emirates Integrated Telecommunications", "brandName": "du", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+
+    { "countryIso2": "SA", "mcc": "420", "mnc": "01", "operatorName": "Saudi Telecom Company", "brandName": "stc", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "SA", "mcc": "420", "mnc": "03", "operatorName": "Etihad Etisalat Company", "brandName": "Mobily", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "SA", "mcc": "420", "mnc": "04", "operatorName": "Mobile Telecommunication Company Saudi Arabia", "brandName": "Zain KSA", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "SA", "mcc": "420", "mnc": "05", "operatorName": "Virgin Mobile Saudi Consortium", "brandName": "Virgin Mobile", "networkType": "MVNO", "assignmentStatus": "ASSIGNED" },
+
+    { "countryIso2": "SG", "mcc": "525", "mnc": "01", "operatorName": "Singapore Telecommunications Limited", "brandName": "Singtel", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "SG", "mcc": "525", "mnc": "03", "operatorName": "M1 Limited", "brandName": "M1", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "SG", "mcc": "525", "mnc": "05", "operatorName": "StarHub Mobile Pte Ltd", "brandName": "StarHub", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "SG", "mcc": "525", "mnc": "10", "operatorName": "TPG Telecom Pte Ltd", "brandName": "SIMBA", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+
+    { "countryIso2": "MY", "mcc": "502", "mnc": "12", "operatorName": "Maxis Broadband Sdn Bhd", "brandName": "Maxis", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "MY", "mcc": "502", "mnc": "16", "operatorName": "CelcomDigi Berhad (Digi)", "brandName": "Digi", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "MY", "mcc": "502", "mnc": "18", "operatorName": "U Mobile Sdn Bhd", "brandName": "U Mobile", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "MY", "mcc": "502", "mnc": "19", "operatorName": "CelcomDigi Berhad (Celcom)", "brandName": "Celcom", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+
+    { "countryIso2": "DE", "mcc": "262", "mnc": "01", "operatorName": "Telekom Deutschland GmbH", "brandName": "Telekom", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "DE", "mcc": "262", "mnc": "02", "operatorName": "Vodafone GmbH", "brandName": "Vodafone DE", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "DE", "mcc": "262", "mnc": "03", "operatorName": "Telefónica Germany GmbH & Co. OHG", "brandName": "O2", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "DE", "mcc": "262", "mnc": "10", "operatorName": "DB InfraGO AG", "brandName": "DB GSM-R", "networkType": "RAILWAY", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "DE", "mcc": "262", "mnc": "23", "operatorName": "1&1 Mobilfunk GmbH", "brandName": "1&1", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+
+    { "countryIso2": "CA", "mcc": "302", "mnc": "220", "operatorName": "TELUS Communications Inc.", "brandName": "Telus", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "CA", "mcc": "302", "mnc": "490", "operatorName": "Freedom Mobile Inc.", "brandName": "Freedom", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "CA", "mcc": "302", "mnc": "610", "operatorName": "Bell Mobility Inc.", "brandName": "Bell", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "CA", "mcc": "302", "mnc": "720", "operatorName": "Rogers Communications Canada Inc.", "brandName": "Rogers", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+
+    { "countryIso2": "AU", "mcc": "505", "mnc": "01", "operatorName": "Telstra Corporation Limited", "brandName": "Telstra", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "AU", "mcc": "505", "mnc": "02", "operatorName": "Singtel Optus Pty Ltd", "brandName": "Optus", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "AU", "mcc": "505", "mnc": "03", "operatorName": "TPG Telecom (Vodafone)", "brandName": "Vodafone AU", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+
+    { "countryIso2": "QA", "mcc": "427", "mnc": "01", "operatorName": "Ooredoo Q.P.S.C.", "brandName": "Ooredoo", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "QA", "mcc": "427", "mnc": "02", "operatorName": "Vodafone Qatar P.Q.S.C.", "brandName": "Vodafone QA", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+
+    { "countryIso2": "KW", "mcc": "419", "mnc": "02", "operatorName": "Mobile Telecommunications Company K.S.C.P.", "brandName": "Zain KW", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "KW", "mcc": "419", "mnc": "03", "operatorName": "National Mobile Telecommunications Co.", "brandName": "Ooredoo KW", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "KW", "mcc": "419", "mnc": "04", "operatorName": "Kuwait Telecommunications Company", "brandName": "stc KW", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+
+    { "countryIso2": "OM", "mcc": "422", "mnc": "02", "operatorName": "Oman Telecommunications Company", "brandName": "Omantel", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": "OM", "mcc": "422", "mnc": "03", "operatorName": "Omani Qatari Telecommunications Co.", "brandName": "Ooredoo OM", "networkType": "MOBILE", "assignmentStatus": "ASSIGNED" },
+
+    { "countryIso2": null, "mcc": "901", "mnc": "01", "operatorName": "ICO Global Communications (Shared)", "brandName": "ICO Satellite", "networkType": "SATELLITE", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": null, "mcc": "901", "mnc": "12", "operatorName": "Maritime Communications Partner (Shared)", "brandName": "Telenor Maritime", "networkType": "SPECIALIZED", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": null, "mcc": "901", "mnc": "18", "operatorName": "AT&T Global IoT (Shared MCC 901)", "brandName": "AT&T IoT", "networkType": "IOT", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": null, "mcc": "901", "mnc": "28", "operatorName": "Vodafone Group IoT (Shared MCC 901)", "brandName": "Vodafone IoT", "networkType": "IOT", "assignmentStatus": "ASSIGNED" },
+    { "countryIso2": null, "mcc": "901", "mnc": "40", "operatorName": "Deutsche Telekom Global IoT (Shared)", "brandName": "T-IoT", "networkType": "IOT", "assignmentStatus": "ASSIGNED" }
+  ]
+}

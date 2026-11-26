@@ -198,7 +198,7 @@ export const routingEngineService = {
 
     const policyType = (data.policyType || "COUNTRY_BASED").trim().toUpperCase();
     await validateTargetReferences(data.targetSupplierId, data.targetRouteGroupId);
-    const normalizedConditions = validateAndNormalizeConditions(policyType, data.conditions);
+    const normalizedConditions = await validateAndNormalizeConditions(policyType, data.conditions);
 
     const cost = Number(data.supplierBaseCost) || 0.009;
     const rate = Number(data.customerSellingRate) || 0.014;
@@ -286,22 +286,24 @@ export const routingEngineService = {
 
     await validateTargetReferences(nextSupplierId, nextGroupId);
 
-    let normalizedConditions: ReturnType<typeof validateAndNormalizeConditions> | undefined;
+    let normalizedConditions: Awaited<ReturnType<typeof validateAndNormalizeConditions>> | undefined;
     if (data.conditions !== undefined) {
-      normalizedConditions = validateAndNormalizeConditions(nextPolicyType, data.conditions);
+      normalizedConditions = await validateAndNormalizeConditions(nextPolicyType, data.conditions);
     } else if (data.policyType && data.policyType !== existing.policyType) {
       // Strategy changed without passing new conditions: validate existing conditions against new strategy
-      validateAndNormalizeConditions(
+      await validateAndNormalizeConditions(
         nextPolicyType,
         existing.conditions.map((c) => ({
           conditionType: c.conditionType,
           operator: c.operator,
           value: c.value,
           logicGate: c.logicGate,
-          mcc: c.mcc,
-          mnc: c.mnc,
+          mobileNetworkId: c.mobileNetworkId,
+          mobileCountryId: c.mobileCountryId,
+          mcc: c.mccSnapshot || c.mcc,
+          mnc: c.mncSnapshot || c.mnc,
           matchMode: c.matchMode,
-          operatorName: c.operatorName,
+          operatorName: c.operatorNameSnapshot || c.operatorName,
           country: c.country,
           priority: c.priority,
           isActive: c.isActive,
@@ -549,8 +551,10 @@ export const routingEngineService = {
       }
 
       for (const cond of activeConditions) {
-        const condMcc = (cond.mcc || "").trim();
-        const condMnc = cond.mnc ? cond.mnc.trim() : null;
+        const condMcc = (cond.mccSnapshot || cond.mcc || "").trim();
+        const rawCondMnc = cond.mncSnapshot !== undefined ? cond.mncSnapshot : cond.mnc;
+        const condMnc = rawCondMnc ? rawCondMnc.trim() : null;
+        const condOpName = cond.operatorNameSnapshot || cond.operatorName;
         const mode = cond.matchMode || (condMnc ? "EXACT_MCC_MNC" : "MCC_ONLY");
 
         if (!condMcc) continue;
@@ -567,7 +571,7 @@ export const routingEngineService = {
               matchedCondition: cond,
               matchMode: "EXACT_MCC_MNC",
               matchRank: 0,
-              reason: `Exact MCC+MNC match (${condMcc}/${condMnc}${cond.operatorName ? ` - ${cond.operatorName}` : ""})`,
+              reason: `Exact MCC+MNC match (${condMcc}/${condMnc}${condOpName ? ` - ${condOpName}` : ""})`,
             };
           }
         } else if (mode === "MCC_ONLY") {
@@ -858,6 +862,7 @@ export const routingEngineService = {
         matchedPolicyId: selectedRule?.id || null,
         matchedPolicyCode: selectedRule?.ruleCode || null,
         matchedConditionId: matchedCondition?.id || null,
+        mobileNetworkId: matchedCondition?.mobileNetworkId || null,
         matchMode: winning?.evalRes.matchMode || null,
         selectedSupplierId: selectedSupplier?.supplierId || null,
         routingDecision: selectedSupplier ? "ROUTE_SELECTED" : "NO_ROUTE_FOUND",
@@ -900,11 +905,13 @@ export const routingEngineService = {
         ? {
             id: matchedCondition.id,
             conditionType: matchedCondition.conditionType,
-            mcc: matchedCondition.mcc,
-            mnc: matchedCondition.mnc,
+            mobileNetworkId: matchedCondition.mobileNetworkId || null,
+            mobileCountryId: matchedCondition.mobileCountryId || null,
+            mcc: matchedCondition.mccSnapshot || matchedCondition.mcc,
+            mnc: matchedCondition.mncSnapshot ?? matchedCondition.mnc,
             matchMode: winning?.evalRes.matchMode || matchedCondition.matchMode,
             priority: matchedCondition.priority,
-            operatorName: matchedCondition.operatorName,
+            operatorName: matchedCondition.operatorNameSnapshot || matchedCondition.operatorName,
             country: matchedCondition.country,
           }
         : null,

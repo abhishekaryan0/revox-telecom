@@ -4,6 +4,7 @@ import { routingEngineService } from "./routing-engine.service.js";
 import { routeGroupService } from "./route-group.service.js";
 import { failoverService } from "./failover.service.js";
 import { destinationResolverService } from "./destination-resolver.service.js";
+import { operatorMasterService } from "./operator-master.service.js";
 import { trafficService } from "./traffic.service.js";
 
 export const switchingController = {
@@ -366,6 +367,110 @@ export const switchingController = {
       const reveal = req.query.reveal === "true";
       const data = await trafficService.getMessageDetails(String(req.params.id), reveal);
       res.json({ success: true, message: "Message details loaded", data });
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  // 6. OPERATOR MASTER DATABASE (ITU-T E.212)
+  async getOperatorMasterCountries(req: Request, res: Response, next: NextFunction) {
+    try {
+      const search = req.query.search ? String(req.query.search) : undefined;
+      const activeOnly = req.query.activeOnly !== "false";
+      const data = await operatorMasterService.listCountries({ search, activeOnly });
+      res.json({ success: true, message: "Operator master countries loaded", data });
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async getOperatorMasterCountryOperators(req: Request, res: Response, next: NextFunction) {
+    try {
+      const countryId = String(req.params.countryId);
+      const search = req.query.search ? String(req.query.search) : undefined;
+      const mcc = req.query.mcc ? String(req.query.mcc) : undefined;
+      const includeInactive = req.query.includeInactive === "true";
+      const page = req.query.page ? parseInt(String(req.query.page), 10) : 1;
+      const limit = req.query.limit ? parseInt(String(req.query.limit), 10) : 100;
+
+      const data = await operatorMasterService.getCountryOperators(countryId, {
+        search,
+        mcc,
+        includeInactive,
+        page,
+        limit,
+      });
+      res.json({ success: true, message: "Country operators loaded", data });
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async searchOperatorMasterOperators(req: Request, res: Response, next: NextFunction) {
+    try {
+      const search = req.query.search ? String(req.query.search) : undefined;
+      const mcc = req.query.mcc ? String(req.query.mcc) : undefined;
+      const mnc = req.query.mnc ? String(req.query.mnc) : undefined;
+      const countryId = req.query.countryId ? String(req.query.countryId) : undefined;
+      const assignmentStatus = req.query.assignmentStatus ? String(req.query.assignmentStatus) : undefined;
+      const includeInactive = req.query.includeInactive === "true";
+      const page = req.query.page ? parseInt(String(req.query.page), 10) : 1;
+      const limit = req.query.limit ? parseInt(String(req.query.limit), 10) : 50;
+
+      const data = await operatorMasterService.searchOperators({
+        search,
+        mcc,
+        mnc,
+        countryId,
+        assignmentStatus,
+        includeInactive,
+        page,
+        limit,
+      });
+      res.json({ success: true, message: "Operators loaded", data });
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async toggleOperatorMasterStatus(req: Request, res: Response, next: NextFunction) {
+    try {
+      const { isActive } = req.body;
+      const userId = (req as any).user?.userId || (req as any).user?.id;
+      const data = await operatorMasterService.toggleOperatorStatus(
+        String(req.params.id),
+        Boolean(isActive),
+        userId
+      );
+      res.json({ success: true, message: `Operator master record ${isActive ? "activated" : "deactivated"}`, data });
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async getOperatorMasterSyncStatus(_req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await operatorMasterService.getSyncStatus();
+      res.json({ success: true, message: "Operator master sync status loaded", data });
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async previewOperatorMasterImport(req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await operatorMasterService.previewImport(req.body);
+      res.json({ success: true, message: "Operator master import preview generated", data });
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async applyOperatorMasterImport(req: Request, res: Response, next: NextFunction) {
+    try {
+      const userId = (req as any).user?.userId || (req as any).user?.id;
+      const data = await operatorMasterService.applyImport(req.body, userId);
+      res.json({ success: true, message: "Operator master dataset synchronized", data });
     } catch (err) {
       next(err);
     }

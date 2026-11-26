@@ -1,0 +1,22 @@
+{
+  "datasetName": "RevoxTelecom Global MCC/MNC Operator Reference Dataset",
+  "sourceName": "MCC-MNC.org (cross-checked with ITU-T E.212)",
+  "sourceUrl": "https://mcc-mnc.org/downloads",
+  "supplementaryVerificationUrls": [
+    "https://www.itu.int/itu-t/recommendations/rec.aspx?rec=E.212",
+    "https://www.itu.int/en/ITU-T/inr/Pages/default.aspx"
+  ],
+  "sourceLicense": "Free for commercial and non-commercial use with attribution",
+  "attributionText": "Data sourced from mcc-mnc.org (https://mcc-mnc.org) and ITU-T Recommendation E.212.",
+  "sourceDatasetUpdatedAt": "2026-11-13T08:00:53.677Z",
+  "snapshotGeneratedAt": "2026-11-26T08:38:43.896Z",
+  "verificationDate": "2026-11-26T00:00:00.000Z",
+  "countryRecordCount": 230,
+  "networkRecordCount": 2679,
+  "notes": [
+    "MCC and MNC values are strictly preserved as strings with leading zeros intact.",
+    "Shared international MCCs (such as MCC 901) are stored with countryIso2=null.",
+    "Records without operator or brand names are marked UNKNOWN and excluded from default routing selection.",
+    "Specialized railway, private, and known defunct/merged networks are marked non-operational/inactive for default public SMS routing while preserved for reference."
+  ]
+}
