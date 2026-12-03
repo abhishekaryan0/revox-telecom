@@ -156,11 +156,4 @@ export const customerController = {
     const result = await customerService.listDlrCallbacks();
     sendSuccess(res, result, "Customer DLR return channels retrieved successfully");
   },
-
-  async updateMessageDlrStatus(req: Request, res: Response) {
-    const messageId = req.params.messageId as string;
-    const adminUserId = (req as any).user?.id as string | undefined;
-    const result = await customerService.updateMessageDlrStatus(messageId, req.body, adminUserId);
-    sendSuccess(res, result, "Message DLR status updated successfully");
-  },
 };

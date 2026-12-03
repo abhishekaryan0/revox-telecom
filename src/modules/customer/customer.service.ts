@@ -10,7 +10,6 @@ import {
   AllowedIpInput,
   AdjustWalletInput,
   CustomerRateInput,
-  UpdateMessageDlrStatusInput,
 } from "./customer.schema.js";
 
 function serializeCustomer(customer: any) {
@@ -1490,80 +1489,6 @@ export const customerService = {
         httpWebhooksConfigured: customers.filter((c) => !!c.apiConfiguration?.webhookUrl).length,
         activeSmppAccounts: customers.filter((c) => c.connectionType === "SMPP" || c.connectionType === "BOTH").length,
       },
-    };
-  },
-
-  /**
-   * Manually reconcile/update a message's DLR status (Admin action for carriers without DLR push/pull)
-   */
-  async updateMessageDlrStatus(
-    messageIdOrId: string,
-    data: UpdateMessageDlrStatusInput,
-    adminUserId?: string
-  ) {
-    const existing = await prisma.customerMessage.findFirst({
-      where: {
-        OR: [{ messageId: messageIdOrId }, { id: messageIdOrId }],
-      },
-      include: {
-        customer: {
-          select: { id: true, displayName: true, connectionType: true },
-        },
-      },
-    });
-
-    if (!existing) {
-      throw ApiError.notFound(`Message ${messageIdOrId} not found`);
-    }
-
-    const dlrMap: Record<UpdateMessageDlrStatusInput["status"], string> = {
-      DELIVERED: "DELIVRD",
-      UNDELIVERED: "UNDELIV",
-      FAILED: "FAILED",
-      EXPIRED: "EXPIRED",
-    };
-
-    const normalizedDlr = dlrMap[data.status];
-    const dbStatus = data.status === "EXPIRED" ? "FAILED" : data.status;
-    const supplierStatus = data.supplierStatus || normalizedDlr;
-    const now = new Date();
-
-    const updated = await prisma.customerMessage.update({
-      where: { id: existing.id },
-      data: {
-        status: dbStatus,
-        dlrStatus: normalizedDlr,
-        supplierStatus,
-        dlrTimestamp: now,
-        dlrPayload: {
-          manualOverride: true,
-          previousStatus: existing.status,
-          previousSupplierStatus: existing.supplierStatus,
-          note: data.note || null,
-          updatedBy: adminUserId || "ADMIN",
-          updatedAt: now.toISOString(),
-        },
-      },
-    });
-
-    await prisma.customerAuditLog
-      .create({
-        data: {
-          customerId: existing.customerId,
-          action: "MANUAL_DLR_STATUS_UPDATE",
-          performedBy: adminUserId || "ADMIN",
-          details: `Manually updated DLR for ${existing.messageId} from ${existing.status} to ${dbStatus} (${normalizedDlr})${data.note ? `: ${data.note}` : ""}`,
-        },
-      })
-      .catch(() => {});
-
-    return {
-      id: updated.id,
-      messageId: updated.messageId,
-      status: updated.status,
-      dlrStatus: updated.dlrStatus,
-      supplierStatus: updated.supplierStatus,
-      dlrTimestamp: updated.dlrTimestamp?.toISOString() || now.toISOString(),
     };
   },
 };

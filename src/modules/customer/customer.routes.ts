@@ -11,7 +11,6 @@ import {
   allowedIpSchema,
   adjustWalletSchema,
   customerRateSchema,
-  updateMessageDlrStatusSchema,
 } from "./customer.schema.js";
 
 const router = Router();
@@ -39,12 +38,6 @@ router.get("/all-transactions", customerController.listAllTransactions);
 router.get("/revenue-analytics", customerController.getRevenueAnalytics);
 router.get("/all-messages", customerController.listAllMessages);
 router.get("/dlr-callbacks", customerController.listDlrCallbacks);
-router.patch(
-  "/messages/:messageId/dlr-status",
-  requireRole("SUPER_ADMIN", "ADMIN"),
-  validate({ body: updateMessageDlrStatusSchema }),
-  customerController.updateMessageDlrStatus
-);
 
 // 3. Get customer details
 router.get("/:id", customerController.getById);
