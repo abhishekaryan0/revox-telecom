@@ -72,7 +72,6 @@ export async function authenticateCustomerApiKey(
         customer: {
           include: {
             apiConfiguration: true,
-            allowedIps: { where: { isActive: true } },
             wallet: true,
           },
         },

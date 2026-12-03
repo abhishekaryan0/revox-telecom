@@ -8,7 +8,6 @@ import {
   listCustomersQuerySchema,
   createApiCredentialSchema,
   updateApiConfigSchema,
-  allowedIpSchema,
   adjustWalletSchema,
   customerRateSchema,
 } from "./customer.schema.js";
@@ -100,19 +99,6 @@ router.put(
   requireRole("SUPER_ADMIN", "ADMIN"),
   validate({ body: updateApiConfigSchema }),
   customerController.updateApiConfig
-);
-
-router.post(
-  "/:id/allowed-ips",
-  requireRole("SUPER_ADMIN", "ADMIN"),
-  validate({ body: allowedIpSchema }),
-  customerController.addAllowedIp
-);
-
-router.delete(
-  "/:id/allowed-ips/:ipId",
-  requireRole("SUPER_ADMIN", "ADMIN"),
-  customerController.removeAllowedIp
 );
 
 // 11. Custom Pricing & Rates

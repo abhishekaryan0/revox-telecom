@@ -450,7 +450,6 @@ model Customer {
   contacts               CustomerContact[]
   apiCredentials         CustomerApiCredential[]
   apiConfiguration       CustomerApiConfiguration?
-  allowedIps             CustomerAllowedIp[]
   routePermissions       CustomerRoutePermission[]
   destinationPermissions CustomerDestinationPermission[]
   rates                  CustomerRate[]
@@ -532,21 +531,6 @@ model CustomerApiConfiguration {
   updatedAt                DateTime @updatedAt @map("updated_at")
 
   @@map("customer_api_configurations")
-}
-
-model CustomerAllowedIp {
-  id          String   @id @default(uuid())
-  customerId  String   @map("customer_id")
-  customer    Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  ipAddress   String   @map("ip_address")
-  description String?
-  isActive    Boolean  @default(true) @map("is_active")
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
-
-  @@unique([customerId, ipAddress])
-  @@index([customerId])
-  @@map("customer_allowed_ips")
 }
 
 model CustomerRoutePermission {

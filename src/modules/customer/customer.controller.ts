@@ -99,18 +99,6 @@ export const customerController = {
     sendSuccess(res, result, "API configuration updated successfully");
   },
 
-  async addAllowedIp(req: Request<IdParams>, res: Response) {
-    const userId = req.user?.id;
-    const result = await customerService.addAllowedIp(req.params.id, req.body, userId);
-    sendSuccess(res, result, "IP address added to whitelist");
-  },
-
-  async removeAllowedIp(req: Request<IdParams>, res: Response) {
-    const userId = req.user?.id;
-    const result = await customerService.removeAllowedIp(req.params.id, req.params.ipId!, userId);
-    sendSuccess(res, result, "IP address removed from whitelist");
-  },
-
   async setRate(req: Request<IdParams>, res: Response) {
     const userId = req.user?.id;
     const result = await customerService.setRate(req.params.id, req.body, userId);

@@ -7,7 +7,6 @@ import {
   ListCustomersQuery,
   CreateApiCredentialInput,
   UpdateApiConfigInput,
-  AllowedIpInput,
   AdjustWalletInput,
   CustomerRateInput,
 } from "./customer.schema.js";
@@ -54,7 +53,7 @@ function serializeCustomer(customer: any) {
       createdAt: c.createdAt,
     })) || [],
     contacts: customer.contacts || [],
-    allowedIps: customer.allowedIps || [],
+    allowedIps: customer.ipWhitelists || [],
     rates: customer.rates || [],
     webhooks: customer.webhooks || [],
     createdAt: customer.createdAt,
@@ -117,7 +116,7 @@ export const customerService = {
             where: { status: "ACTIVE" },
             take: 5,
           },
-          allowedIps: true,
+          ipWhitelists: { where: { status: "ACTIVE" } },
           webhooks: true,
         },
       }),
@@ -184,7 +183,7 @@ export const customerService = {
         apiConfiguration: true,
         apiCredentials: { orderBy: { createdAt: "desc" } },
         contacts: true,
-        allowedIps: true,
+        ipWhitelists: { where: { status: "ACTIVE" } },
         routePermissions: true,
         destinationPermissions: true,
         rates: true,
@@ -758,63 +757,6 @@ export const customerService = {
   },
 
   /**
-   * Add Allowed IP to whitelist
-   */
-  async addAllowedIp(customerId: string, data: AllowedIpInput, userId?: string) {
-    const customer = await prisma.customer.findFirst({
-      where: { OR: [{ id: customerId }, { customerCode: customerId }] },
-    });
-    if (!customer) throw ApiError.notFound("Customer not found");
-
-    const created = await prisma.customerAllowedIp.create({
-      data: {
-        customerId: customer.id,
-        ipAddress: data.ipAddress.trim(),
-        description: data.description?.trim() || null,
-        isActive: true,
-      },
-    });
-
-    if (userId) {
-      await prisma.customerAuditLog.create({
-        data: {
-          customerId: customer.id,
-          action: "ADD_ALLOWED_IP",
-          performedBy: userId,
-          details: `Added ${created.ipAddress} to IP whitelist`,
-        },
-      });
-    }
-
-    return created;
-  },
-
-  /**
-   * Remove Allowed IP
-   */
-  async removeAllowedIp(customerId: string, ipId: string, userId?: string) {
-    const ip = await prisma.customerAllowedIp.findFirst({
-      where: { id: ipId, customerId },
-    });
-    if (!ip) throw ApiError.notFound("Allowed IP record not found");
-
-    await prisma.customerAllowedIp.delete({ where: { id: ip.id } });
-
-    if (userId) {
-      await prisma.customerAuditLog.create({
-        data: {
-          customerId,
-          action: "REMOVE_ALLOWED_IP",
-          performedBy: userId,
-          details: `Removed ${ip.ipAddress} from IP whitelist`,
-        },
-      });
-    }
-
-    return { removed: true, ipAddress: ip.ipAddress };
-  },
-
-  /**
    * Assign or update customer specific rate for country prefix
    */
   async setRate(customerId: string, data: CustomerRateInput, userId?: string) {
@@ -867,7 +809,7 @@ export const customerService = {
         customer: {
           include: {
             apiConfiguration: true,
-            allowedIps: true,
+            ipWhitelists: { where: { status: "ACTIVE" } },
             _count: {
               select: {
                 messages: true,
@@ -905,7 +847,7 @@ export const customerService = {
           companyName: c.customer.companyName,
           accountStatus: c.customer.accountStatus,
           maximumTPS: c.customer.maximumTPS,
-          allowedIps: c.customer.allowedIps || [],
+          allowedIps: c.customer.ipWhitelists || [],
           webhookUrl: c.customer.apiConfiguration?.webhookUrl || null,
           dailyTrafficLimit: Number(c.customer.apiConfiguration?.dailyTrafficLimit || 0),
           messageCount: c.customer._count.messages,
@@ -932,7 +874,7 @@ export const customerService = {
           orderBy: { createdAt: "desc" },
         },
         apiConfiguration: true,
-        allowedIps: true,
+        ipWhitelists: { where: { status: "ACTIVE" } },
         _count: {
           select: {
             messages: true,
@@ -958,7 +900,7 @@ export const customerService = {
         c.requestLogs[0]?.createdAt || c.messages[0]?.createdAt || c.updatedAt;
       const remoteIp =
         c.requestLogs[0]?.ipAddress ||
-        c.allowedIps[0]?.ipAddress ||
+        c.ipWhitelists[0]?.ipAddress ||
         "Any IP (Unrestricted)";
       const bindType =
         c.connectionType === "SMPP"

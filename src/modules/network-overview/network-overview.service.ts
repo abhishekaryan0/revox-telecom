@@ -21,7 +21,6 @@ export const networkOverviewService = {
         _count: {
           select: {
             smppAccounts: true,
-            allowedIps: true,
             ipWhitelists: true,
             senderIdAssignments: true,
             messages: true,
@@ -97,7 +96,7 @@ export const networkOverviewService = {
       maximumTps: c.maximumTPS || 50,
       creditLimit: Number(c.creditLimit || 0),
       smppAccountsCount: c._count.smppAccounts,
-      whitelistedIpsCount: Math.max(c._count.allowedIps, c._count.ipWhitelists),
+      whitelistedIpsCount: c._count.ipWhitelists,
       assignedSenderIdsCount: c._count.senderIdAssignments,
       messagesCount: c._count.messages,
       createdAt: c.createdAt.toISOString(),
