@@ -13,7 +13,7 @@ import {
   NetworkMetadataSource,
   NetworkMetadataStatus,
 } from "../switching/routing-engine.service.js";
-import { getSupplierAdapter } from "../supplier/adapters/adapter.factory.js";
+import { getSupplierAdapter, isBulkSmsBdSupplier } from "../supplier/adapters/adapter.factory.js";
 import { smppSessionManager } from "./smpp-session.manager.js";
 import { env } from "../../config/env.js";
 
@@ -1372,12 +1372,15 @@ export const smppService = {
           const dispatchLatencyMs = Date.now() - dispatchStart;
           if (dispatchRes.success) {
             const supMsgId = dispatchRes.supplierMessageId || `SUP-${Date.now()}`;
+            const isBulkSmsBd = isBulkSmsBdSupplier(supplierCode, supplierMetadata, supplierName);
+            const now = new Date();
             const updatedMsg = await prisma.customerMessage.update({
               where: { messageId },
               data: {
-                status: "SUBMITTED",
+                status: isBulkSmsBd ? "DELIVERED" : "SUBMITTED",
                 supplierMessageId: supMsgId,
-                supplierStatus: "SUBMITTED_TO_CARRIER",
+                supplierStatus: isBulkSmsBd ? "DELIVRD" : "SUBMITTED_TO_CARRIER",
+                ...(isBulkSmsBd ? { dlrStatus: "DELIVRD", dlrTimestamp: now } : {}),
               },
             });
 
@@ -1389,7 +1392,10 @@ export const smppService = {
                 routeGroupId: routeSim.selectedRouteGroup?.id || null,
                 attemptNumber: 1,
                 requestPayload: JSON.stringify({ to: cleanTo, sender: supplierFacingSender, segments: smsCount }),
-                responsePayload: JSON.stringify({ supplierMessageId: supMsgId, status: "SUBMITTED_TO_CARRIER" }),
+                responsePayload: JSON.stringify({
+                  supplierMessageId: supMsgId,
+                  status: isBulkSmsBd ? "DELIVRD" : "SUBMITTED_TO_CARRIER",
+                }),
                 statusCode: 200,
                 status: "SUCCESS",
                 supplierMessageId: supMsgId,
@@ -1397,6 +1403,23 @@ export const smppService = {
                 cost: 0.005,
               },
             });
+
+            if (isBulkSmsBd) {
+              const sentDlr = await smppService
+                .dispatchDlr({
+                  messageId,
+                  recipient: cleanTo,
+                  status: "DELIVERED",
+                  submittedAt: updatedMsg.createdAt,
+                  deliveredAt: now,
+                })
+                .catch(() => false);
+              if (sentDlr) {
+                await prisma.customerMessage
+                  .update({ where: { id: updatedMsg.id }, data: { webhookSent: true } })
+                  .catch(() => {});
+              }
+            }
           } else {
             await prisma.customerMessage.update({
               where: { messageId },

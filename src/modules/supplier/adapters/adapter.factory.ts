@@ -21,3 +21,14 @@ export function getSupplierAdapter(supplierCodeOrType?: string | null, metadata?
 
   return genericAdapter;
 }
+
+export function isBulkSmsBdSupplier(
+  supplierCodeOrType?: string | null,
+  metadata?: any,
+  supplierName?: string | null
+): boolean {
+  const code = (supplierCodeOrType || "").toLowerCase();
+  const name = (supplierName || "").toLowerCase();
+  const adapterType = metadata?.adapterType ? String(metadata.adapterType).toLowerCase() : "";
+  return code.includes("bulksms") || name.includes("bulksmsbd") || adapterType === "bulksmsbd";
+}

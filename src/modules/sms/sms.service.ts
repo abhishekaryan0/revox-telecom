@@ -2,7 +2,7 @@ import crypto from "crypto";
 import { prisma } from "../../lib/prisma.js";
 import { ApiError } from "../../utils/api-error.js";
 import { decryptCredential } from "../../utils/crypto.js";
-import { getSupplierAdapter } from "../supplier/adapters/adapter.factory.js";
+import { getSupplierAdapter, isBulkSmsBdSupplier } from "../supplier/adapters/adapter.factory.js";
 import { senderSelectionEngine } from "../sender-id/sender-id-selection.engine.js";
 import { senderIdService } from "../sender-id/sender-id.service.js";
 import { destinationResolverService } from "../switching/destination-resolver.service.js";
@@ -146,8 +146,10 @@ export const smsService = {
     }
 
     let supplierMessageId: string | null = null;
-    let messageStatus: "ACCEPTED" | "SUBMITTED" | "FAILED" = "ACCEPTED";
+    let messageStatus: "ACCEPTED" | "SUBMITTED" | "DELIVERED" | "FAILED" = "ACCEPTED";
     let supplierStatus = "QUEUED";
+    let dlrStatus: string | null = null;
+    let dlrTimestamp: Date | null = null;
     let supplierAttemptStatus = "SUCCESS";
     let dispatchLatencyMs = 0;
     let dispatchErrorMessage: string | null = null;
@@ -201,9 +203,18 @@ export const smsService = {
 
         dispatchLatencyMs = Date.now() - dispatchStart;
         if (dispatchRes.success) {
-          messageStatus = "SUBMITTED";
+          const isBulkSmsBd = isBulkSmsBdSupplier(
+            selectedSupplier.code,
+            selectedSupplier.metadata,
+            selectedSupplier.name
+          );
+          messageStatus = isBulkSmsBd ? "DELIVERED" : "SUBMITTED";
           supplierMessageId = dispatchRes.supplierMessageId || `SUP-${Date.now()}`;
-          supplierStatus = "SUBMITTED_TO_CARRIER";
+          supplierStatus = isBulkSmsBd ? "DELIVRD" : "SUBMITTED_TO_CARRIER";
+          if (isBulkSmsBd) {
+            dlrStatus = "DELIVRD";
+            dlrTimestamp = new Date();
+          }
           supplierStatusCode = 200;
         } else {
           supplierAttemptStatus = "FAILED";
@@ -240,6 +251,8 @@ export const smsService = {
           supplierId: selectedSupplier?.id || null,
           supplierMessageId,
           supplierStatus,
+          dlrStatus,
+          dlrTimestamp,
           routeId: routeSim.selectedRule?.id || null,
           routeGroupId: routeSim.selectedRouteGroup?.id || null,
           mcc: destResolution.mcc,
