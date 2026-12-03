@@ -71,6 +71,12 @@ export const customerRateSchema = z.object({
   currency: z.string().trim().min(3).max(5).default("USD"),
 });
 
+export const updateMessageDlrStatusSchema = z.object({
+  status: z.enum(["DELIVERED", "UNDELIVERED", "FAILED", "EXPIRED"]),
+  supplierStatus: z.string().trim().min(1).max(64).optional(),
+  note: z.string().trim().max(500).optional(),
+});
+
 export type CreateCustomerInput = z.infer<typeof createCustomerSchema>;
 export type UpdateCustomerInput = z.infer<typeof updateCustomerSchema>;
 export type ListCustomersQuery = z.infer<typeof listCustomersQuerySchema>;
@@ -79,3 +85,4 @@ export type UpdateApiConfigInput = z.infer<typeof updateApiConfigSchema>;
 export type AllowedIpInput = z.infer<typeof allowedIpSchema>;
 export type AdjustWalletInput = z.infer<typeof adjustWalletSchema>;
 export type CustomerRateInput = z.infer<typeof customerRateSchema>;
+export type UpdateMessageDlrStatusInput = z.infer<typeof updateMessageDlrStatusSchema>;
