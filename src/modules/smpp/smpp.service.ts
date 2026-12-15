@@ -4,6 +4,7 @@ import smpp from "smpp";
 import { prisma } from "../../lib/prisma.js";
 import { ApiError } from "../../utils/api-error.js";
 import { decryptCredential } from "../../utils/crypto.js";
+import { logger } from "../../utils/logger.js";
 import { ipWhitelistService } from "../ip-whitelist/ip-whitelist.service.js";
 import { CreateSmppAccountInput, UpdateSmppAccountInput } from "./smpp.schema.js";
 import { senderSelectionEngine } from "../sender-id/sender-id-selection.engine.js";
@@ -14,6 +15,8 @@ import {
   NetworkMetadataStatus,
 } from "../switching/routing-engine.service.js";
 import { getSupplierAdapter, isBulkSmsBdSupplier } from "../supplier/adapters/adapter.factory.js";
+import { dlrPolicyService } from "../dlr-retry/dlr-policy.service.js";
+import { dlrRetryEngine } from "../dlr-retry/dlr-retry.engine.js";
 import { smppSessionManager } from "./smpp-session.manager.js";
 import { env } from "../../config/env.js";
 
@@ -884,7 +887,7 @@ export const smppService = {
 
     const cleanTo = (params.destinationAddr || "").trim().replace(/[^0-9]/g, "");
     if (!cleanTo || cleanTo.length < 8) {
-      console.warn(`[SMPP][${correlationId}] Invalid destination: '${params.destinationAddr}'`);
+      logger.warn("SMPP", `[SMPP][${correlationId}] Invalid destination: '${params.destinationAddr}'`);
       return {
         success: false,
         errorCode: smpp.ESME_RINVDSTADR,
@@ -894,7 +897,7 @@ export const smppService = {
 
     const cleanMessage = (params.messageText || "").trim();
     if (!cleanMessage) {
-      console.warn(`[SMPP][${correlationId}] Empty message payload rejected for destination ${cleanTo}`);
+      logger.warn("SMPP", `[SMPP][${correlationId}] Empty message payload rejected for destination ${cleanTo}`);
       return {
         success: false,
         errorCode: smpp.ESME_RINVMSGLEN,
@@ -913,7 +916,7 @@ export const smppService = {
     });
 
     if (!account || account.accountStatus !== "ACTIVE" || account.customer.accountStatus !== "ACTIVE") {
-      console.warn(`[SMPP][${correlationId}] Account/Customer inactive: account=${account?.systemId} status=${account?.accountStatus} custStatus=${account?.customer?.accountStatus}`);
+      logger.warn("SMPP", `[SMPP][${correlationId}] Account/Customer inactive: account=${account?.systemId} status=${account?.accountStatus} custStatus=${account?.customer?.accountStatus}`);
       return {
         success: false,
         errorCode: smpp.ESME_RSUBMITFAIL,
@@ -922,7 +925,7 @@ export const smppService = {
     }
 
     if (!account.mtEnabled) {
-      console.warn(`[SMPP][${correlationId}] Outbound MT disabled for account=${account.systemId}`);
+      logger.warn("SMPP", `[SMPP][${correlationId}] Outbound MT disabled for account=${account.systemId}`);
       return {
         success: false,
         errorCode: smpp.ESME_RSERTYPUNAUTH,
@@ -940,7 +943,7 @@ export const smppService = {
       });
 
       if (!isAllowed) {
-        console.warn(`[SMPP][${correlationId}] Destination ${cleanTo} not permitted for account=${account.systemId}`);
+        logger.warn("SMPP", `[SMPP][${correlationId}] Destination ${cleanTo} not permitted for account=${account.systemId}`);
         return {
           success: false,
           errorCode: smpp.ESME_RINVDSTADR,
@@ -980,7 +983,7 @@ export const smppService = {
     const isAlphanumeric = rawSender.length > 0 && /^[A-Za-z0-9 _.-]{1,16}$/.test(rawSender);
 
     if (rawSender && !isNumeric && !isAlphanumeric) {
-      console.warn(`[SMPP][${correlationId}] Malformed sender ID rejected: '${rawSender}'`);
+      logger.warn("SMPP", `[SMPP][${correlationId}] Malformed sender ID rejected: '${rawSender}'`);
       return {
         success: false,
         errorCode: smpp.ESME_RINVSRCADR, // 0x0A (10)
@@ -991,7 +994,7 @@ export const smppService = {
     // A. Check account-level explicit sender ID whitelist (if CustomerSmppSenderId configured)
     if (account.senderIds && account.senderIds.length > 0) {
       if (!rawSender) {
-        console.warn(`[SMPP][${correlationId}] Empty source address rejected: account ${account.systemId} requires approved sender ID`);
+        logger.warn("SMPP", `[SMPP][${correlationId}] Empty source address rejected: account ${account.systemId} requires approved sender ID`);
         return {
           success: false,
           errorCode: smpp.ESME_RINVSRCADR, // 10
@@ -1012,7 +1015,7 @@ export const smppService = {
       });
 
       if (!isApprovedOnAccount) {
-        console.warn(`[SMPP][${correlationId}] Sender ID '${rawSender}' not authorized on account ${account.systemId}`);
+        logger.warn("SMPP", `[SMPP][${correlationId}] Sender ID '${rawSender}' not authorized on account ${account.systemId}`);
         return {
           success: false,
           errorCode: smpp.ESME_RINVSRCADR, // 10
@@ -1090,7 +1093,7 @@ export const smppService = {
             });
 
             if (blockedSender) {
-              console.warn(`[SMPP][${correlationId}] Numeric sender ID '${rawSender}' is suspended/blocked`);
+              logger.warn("SMPP", `[SMPP][${correlationId}] Numeric sender ID '${rawSender}' is suspended/blocked`);
               return {
                 success: false,
                 errorCode: smpp.ESME_RINVSRCADR,
@@ -1102,7 +1105,7 @@ export const smppService = {
             effectiveSender = rawSender;
             selectedSenderString = rawSender;
           } else {
-            console.warn(`[SMPP][${correlationId}] Sender ID '${rawSender}' not authorized for customer ${account.customer.displayName}`);
+            logger.warn("SMPP", `[SMPP][${correlationId}] Sender ID '${rawSender}' not authorized for customer ${account.customer.displayName}`);
             return {
               success: false,
               errorCode: smpp.ESME_RINVSRCADR, // 10
@@ -1138,7 +1141,7 @@ export const smppService = {
         });
 
         if (blockedSender) {
-          console.warn(`[SMPP][${correlationId}] Sender ID '${rawSender}' is suspended or rejected`);
+          logger.warn("SMPP", `[SMPP][${correlationId}] Sender ID '${rawSender}' is suspended or rejected`);
           return {
             success: false,
             errorCode: smpp.ESME_RINVSRCADR, // 10
@@ -1168,7 +1171,7 @@ export const smppService = {
       effectiveSender = account.customer.displayName || "REVOX";
     }
 
-    console.log(`[SMPP][${correlationId}] Sender ID resolved: requested='${rawSender}' -> effective='${effectiveSender}'`);
+    logger.debug("SMPP", `[${correlationId}] Sender ID resolved`, { requested: rawSender, effective: effectiveSender });
 
     // 5. Calculate SMS Segments & Encoding
     const isUnicode = params.dataCoding === 8 || /[^\u0000-\u007F]/.test(cleanMessage);
@@ -1201,7 +1204,7 @@ export const smppService = {
     const availableFunds = currentBalance + creditLimit;
 
     if (totalCharge > 0 && availableFunds < totalCharge) {
-      console.warn(`[SMPP][${correlationId}] Insufficient balance: required=${totalCharge.toFixed(4)}, available=${availableFunds.toFixed(4)}`);
+      logger.warn("SMPP", `[SMPP][${correlationId}] Insufficient balance: required=${totalCharge.toFixed(4)}, available=${availableFunds.toFixed(4)}`);
       return {
         success: false,
         errorCode: smpp.ESME_RPROHIBITED, // 0x101 (257) - Insufficient funds/prohibited
@@ -1253,6 +1256,13 @@ export const smppService = {
       supplierFacingSender = selectedSupplier.defaultSenderId;
     }
 
+    // Resolve customer intelligent retry enrollment & policy (non-enrolled customers stay on standard flow)
+    const retryPolicy = await dlrPolicyService.resolveEffectivePolicy(
+      account.customerId,
+      (destResolution as any).mobileCountryId || null,
+      (destResolution as any).mobileNetworkId || null
+    );
+
     // 9. Atomic Transaction: Record CustomerMessage, Deduct Wallet, Update SMPP Usage
     await prisma.$transaction(async (tx) => {
       await tx.customerMessage.create({
@@ -1278,6 +1288,18 @@ export const smppService = {
           mnc: destResolution.mnc || null,
           operatorName: destResolution.operatorName || null,
           countryIso: destResolution.countryName || null,
+          ...(retryPolicy.enrolled
+            ? {
+                intelligentRetryEnabled: true,
+                logicalStatus: "ACCEPTED",
+                currentAttempt: 1,
+                maxAttempts: retryPolicy.maxAttempts,
+                retryDeadline: new Date(Date.now() + retryPolicy.messageValiditySeconds * 1000),
+                totalSupplierCost: selectedSupplier ? 0.005 : 0.0,
+                mobileCountryId: (destResolution as any).mobileCountryId || null,
+                mobileNetworkId: (destResolution as any).mobileNetworkId || null,
+              }
+            : {}),
         },
       });
 
@@ -1405,19 +1427,31 @@ export const smppService = {
             });
 
             if (isBulkSmsBd) {
-              const sentDlr = await smppService
-                .dispatchDlr({
-                  messageId,
-                  recipient: cleanTo,
-                  status: "DELIVERED",
-                  submittedAt: updatedMsg.createdAt,
-                  deliveredAt: now,
-                })
-                .catch(() => false);
-              if (sentDlr) {
-                await prisma.customerMessage
-                  .update({ where: { id: updatedMsg.id }, data: { webhookSent: true } })
+              if (retryPolicy.enrolled) {
+                await dlrRetryEngine
+                  .ingestSupplierDlr({
+                    supplierId,
+                    messageId,
+                    supplierMessageId: supMsgId,
+                    rawStatus: "DELIVRD",
+                    rawPayload: { supplierMessageId: supMsgId, status: "DELIVRD" },
+                  })
                   .catch(() => {});
+              } else {
+                const sentDlr = await smppService
+                  .dispatchDlr({
+                    messageId,
+                    recipient: cleanTo,
+                    status: "DELIVERED",
+                    submittedAt: updatedMsg.createdAt,
+                    deliveredAt: now,
+                  })
+                  .catch(() => false);
+                if (sentDlr) {
+                  await prisma.customerMessage
+                    .update({ where: { id: updatedMsg.id }, data: { webhookSent: true } })
+                    .catch(() => {});
+                }
               }
             }
           } else {
@@ -1428,9 +1462,32 @@ export const smppService = {
                 supplierStatus: "REJECTED_BY_CARRIER",
               },
             });
+            if (retryPolicy.enrolled) {
+              await dlrRetryEngine
+                .ingestSupplierDlr({
+                  supplierId,
+                  messageId,
+                  rawStatus: "REJECTED_BY_CARRIER",
+                  rawErrorCode: `HTTP_${dispatchRes?.statusCode || 502}`,
+                  rawPayload: dispatchRes?.rawResponse || { error: dispatchRes?.errorMessage },
+                })
+                .catch(() => {});
+            }
           }
         } catch (err: any) {
-          console.error(`[SMPP] Carrier dispatch error (${supplierName}):`, err.message);
+          logger.error("SMPP", `Carrier dispatch error (${supplierName})`, { error: err.message });
+          if (retryPolicy.enrolled) {
+            await dlrRetryEngine
+              .ingestSupplierDlr({
+                supplierId,
+                messageId,
+                rawStatus: "SUBMISSION_UNKNOWN",
+                rawErrorCode: "TIMEOUT",
+                isSubmissionTimeout: true,
+                rawPayload: { error: err?.message },
+              })
+              .catch(() => {});
+          }
         }
       })();
     }
@@ -1517,7 +1574,7 @@ export const smppService = {
 
       return true;
     } catch (err: any) {
-      console.error(`[SMPP] Failed to send deliver_sm for message ${params.messageId}:`, err.message);
+      logger.error("SMPP", `Failed to send deliver_sm for message ${params.messageId}`, { error: err.message });
       return false;
     }
   },

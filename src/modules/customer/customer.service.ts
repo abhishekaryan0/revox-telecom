@@ -765,6 +765,14 @@ export const customerService = {
     });
     if (!customer) throw ApiError.notFound("Customer not found");
 
+    const normalizedCurrency = data.currency.trim().toUpperCase();
+    const validCurrency = await prisma.currency.findFirst({
+      where: { code: normalizedCurrency, active: true },
+    });
+    if (!validCurrency) {
+      throw ApiError.badRequest(`Unsupported or inactive ISO 4217 currency code: ${normalizedCurrency}`);
+    }
+
     const rate = await prisma.customerRate.upsert({
       where: {
         customerId_prefix: {
@@ -775,14 +783,14 @@ export const customerService = {
       update: {
         country: data.country.trim(),
         rate: data.rate,
-        currency: data.currency,
+        currency: validCurrency.code,
       },
       create: {
         customerId: customer.id,
         country: data.country.trim(),
         prefix: data.prefix.trim(),
         rate: data.rate,
-        currency: data.currency,
+        currency: validCurrency.code,
       },
     });
 

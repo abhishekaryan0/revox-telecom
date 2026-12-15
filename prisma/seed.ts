@@ -333,6 +333,66 @@ export async function runSeed() {
     },
   });
 
+  // Seed Currencies, Timezones, and Languages (idempotent, skipDuplicates)
+  const currenciesPath = path.join(seedDataDir, "currencies.json");
+  const timezonesPath = path.join(seedDataDir, "timezones.json");
+  const languagesPath = path.join(seedDataDir, "languages.json");
+
+  let currenciesSeeded = 0;
+  let timezonesSeeded = 0;
+  let languagesSeeded = 0;
+
+  if (fs.existsSync(currenciesPath)) {
+    const currenciesData: Array<{ code: string; name: string; symbol: string; decimalPrecision: number }> = JSON.parse(
+      fs.readFileSync(currenciesPath, "utf-8")
+    );
+    const res = await prisma.currency.createMany({
+      data: currenciesData.map((c) => ({
+        code: c.code,
+        name: c.name,
+        symbol: c.symbol,
+        decimalPrecision: c.decimalPrecision,
+        active: true,
+        sourceName: "ISO 4217",
+      })),
+      skipDuplicates: true,
+    });
+    currenciesSeeded = res.count;
+  }
+
+  if (fs.existsSync(timezonesPath)) {
+    const tzData: Array<{ identifier: string; displayName: string; utcOffset: string; region?: string }> = JSON.parse(
+      fs.readFileSync(timezonesPath, "utf-8")
+    );
+    const res = await prisma.timezone.createMany({
+      data: tzData.map((t) => ({
+        identifier: t.identifier,
+        displayName: t.displayName,
+        utcOffset: t.utcOffset,
+        region: t.region || null,
+        active: true,
+      })),
+      skipDuplicates: true,
+    });
+    timezonesSeeded = res.count;
+  }
+
+  if (fs.existsSync(languagesPath)) {
+    const langData: Array<{ code: string; name: string; nativeName?: string }> = JSON.parse(
+      fs.readFileSync(languagesPath, "utf-8")
+    );
+    const res = await prisma.language.createMany({
+      data: langData.map((l) => ({
+        code: l.code,
+        name: l.name,
+        nativeName: l.nativeName || null,
+        active: true,
+      })),
+      skipDuplicates: true,
+    });
+    languagesSeeded = res.count;
+  }
+
   console.log("\n==================================================");
   console.log("MCC/MNC SEED SUMMARY");
   console.log("==================================================");
@@ -357,6 +417,10 @@ export async function runSeed() {
   console.log(`- Duplicate assignments:       ${duplicateAssignments}`);
   console.log(`- Leading-zero MNCs preserved: ${leadingZeroCount}`);
   console.log(`- Missing source attribution:  ${missingSourceAttribution}`);
+  console.log("\nReference Data:");
+  console.log(`- Currencies created:          ${currenciesSeeded}`);
+  console.log(`- Timezones created:           ${timezonesSeeded}`);
+  console.log(`- Languages created:           ${languagesSeeded}`);
   console.log("==================================================\n");
 
   return {

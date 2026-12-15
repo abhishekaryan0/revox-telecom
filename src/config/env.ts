@@ -14,6 +14,9 @@ const envSchema = z.object({
   SUPPLIER_ENCRYPTION_KEY: z.string().min(16).default("revox_supplier_aes256_secret_key_32bytes_long!"),
   SMPP_PORT: z.coerce.number().int().positive().default(2775),
   SMPP_HOST: z.string().default("0.0.0.0"),
+  LOG_LEVEL: z
+    .enum(["error", "warn", "info", "debug"])
+    .default(process.env.NODE_ENV === "production" ? "info" : "debug"),
 });
 
 const parsed = envSchema.safeParse(process.env);

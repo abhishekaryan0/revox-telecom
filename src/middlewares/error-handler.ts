@@ -3,6 +3,7 @@ import { ZodError, z } from "zod";
 import { Prisma } from "../generated/prisma/client.js";
 import { ApiError } from "../utils/api-error.js";
 import { isProd } from "../config/env.js";
+import { logger } from "../utils/logger.js";
 
 export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   let statusCode = 500;
@@ -28,7 +29,13 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     }
   }
 
-  if (statusCode >= 500) console.error(err);
+  if (statusCode >= 500) {
+    logger.error("HTTP", message, {
+      statusCode,
+      errorName: (err as Error)?.name,
+      ...(isProd ? {} : { stack: (err as Error)?.stack }),
+    });
+  }
 
   res.status(statusCode).json({
     success: false,

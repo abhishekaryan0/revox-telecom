@@ -2,6 +2,7 @@ import smpp from "smpp";
 import type { Session, PDU } from "smpp";
 import { smppService } from "./smpp.service.js";
 import { smppSessionManager, ActiveSmppSession } from "./smpp-session.manager.js";
+import { logger } from "../../utils/logger.js";
 
 function extractClientIp(session: Session): string {
   const socket = (session as any).socket;
@@ -86,7 +87,7 @@ export function attachSessionHandlers(session: Session): void {
     const systemId = (pdu.system_id || "").trim();
     const password = pdu.password || "";
 
-    console.log(`[SMPP] Inbound ${bindType} bind attempt from ${clientIp} for systemId='${systemId}'`);
+    logger.debug("SMPP", `Inbound ${bindType} bind attempt`, { clientIp, systemId });
 
     const authResult = await smppService.verifyBind(
       systemId,
@@ -97,7 +98,11 @@ export function attachSessionHandlers(session: Session): void {
 
     if (!authResult.success || !authResult.account || !authResult.customer) {
       const status = mapErrorCodeToSmppStatus(authResult.errorCode);
-      console.warn(`[SMPP] Bind REJECTED for systemId='${systemId}' from ${clientIp}: status=0x${status.toString(16)} (${status}) reason=${authResult.reason}`);
+      logger.warn("SMPP", `Bind REJECTED for systemId='${systemId}'`, {
+        clientIp,
+        status: `0x${status.toString(16)}`,
+        reason: authResult.reason,
+      });
       session.send(pdu.response({ command_status: status }));
       setTimeout(() => session.close(), 100);
       return;
@@ -114,7 +119,9 @@ export function attachSessionHandlers(session: Session): void {
         tpsLimit: authResult.account.tpsLimit || 50,
       });
 
-      console.log(`[SMPP] Bind SUCCESS for systemId='${systemId}' (${bindType}) session=${boundSession.sessionIdentifier}`);
+      logger.info("SMPP", `Bind SUCCESS for systemId='${systemId}' (${bindType})`, {
+        session: boundSession.sessionIdentifier,
+      });
 
       session.send(
         pdu.response({
@@ -123,7 +130,7 @@ export function attachSessionHandlers(session: Session): void {
         })
       );
     } catch (err: any) {
-      console.error(`[SMPP] Session registration error for systemId='${systemId}': ${err.message}`);
+      logger.error("SMPP", `Session registration error for systemId='${systemId}'`, { error: err.message });
       session.send(pdu.response({ command_status: smpp.ESME_RSYSERR }));
       session.close();
     }
@@ -136,20 +143,20 @@ export function attachSessionHandlers(session: Session): void {
   // 2. Submit SM (Outbound SMS Ingress)
   session.on("submit_sm", async (pdu: PDU) => {
     if (!boundSession) {
-      console.warn(`[SMPP] submit_sm received on UNBOUND socket from ${clientIp}`);
+      logger.warn("SMPP", "submit_sm received on UNBOUND socket", { clientIp });
       session.send(pdu.response({ command_status: smpp.ESME_RINVBNDSTS }));
       return;
     }
 
     if (boundSession.bindType === "RECEIVER") {
-      console.warn(`[SMPP] submit_sm REJECTED: bindType is RECEIVER for ${boundSession.systemId}`);
+      logger.warn("SMPP", "submit_sm REJECTED: bindType is RECEIVER", { systemId: boundSession.systemId });
       session.send(pdu.response({ command_status: smpp.ESME_RINVBNDSTS }));
       return;
     }
 
     // TPS Throttle Check
     if (!smppSessionManager.consumeTps(boundSession.sessionIdentifier)) {
-      console.warn(`[SMPP] submit_sm THROTTLED: TPS exceeded for ${boundSession.systemId}`);
+      logger.warn("SMPP", "submit_sm THROTTLED: TPS exceeded", { systemId: boundSession.systemId });
       session.send(pdu.response({ command_status: smpp.ESME_RTHROTTLED }));
       return;
     }
@@ -160,9 +167,12 @@ export function attachSessionHandlers(session: Session): void {
     const dataCoding = pdu.data_coding || 0;
     const esmClass = pdu.esm_class || 0;
 
-    console.log(
-      `[SMPP] submit_sm received | account=${boundSession.systemId} | src='${sourceAddr}' (TON:${pdu.source_addr_ton || 0}) | dst='${destinationAddr}' (TON:${pdu.dest_addr_ton || 0}) | len=${messageText.length} | dcs=${dataCoding} | esm=${esmClass}`
-    );
+    logger.debug("SMPP", "submit_sm received", {
+      account: boundSession.systemId,
+      src: sourceAddr,
+      dst: destinationAddr,
+      len: messageText.length,
+    });
 
     try {
       const result = await smppService.processSmppSubmit({
@@ -182,9 +192,11 @@ export function attachSessionHandlers(session: Session): void {
       });
 
       if (result.success && result.messageId) {
-        console.log(
-          `[SMPP] submit_sm ACCEPTED | id=${result.messageId} | account=${boundSession.systemId} | dst='${destinationAddr}' | status=ESME_ROK (0x0)`
-        );
+        logger.debug("SMPP", "submit_sm ACCEPTED", {
+          id: result.messageId,
+          account: boundSession.systemId,
+          dst: destinationAddr,
+        });
         session.send(
           pdu.response({
             command_status: smpp.ESME_ROK,
@@ -193,13 +205,17 @@ export function attachSessionHandlers(session: Session): void {
         );
       } else {
         const statusCode = result.errorCode || smpp.ESME_RSUBMITFAIL;
-        console.warn(
-          `[SMPP] submit_sm REJECTED | account=${boundSession.systemId} | src='${sourceAddr}' | dst='${destinationAddr}' | status=0x${statusCode.toString(16)} (${statusCode}) | reason=${result.reason}`
-        );
+        logger.warn("SMPP", "submit_sm REJECTED", {
+          account: boundSession.systemId,
+          src: sourceAddr,
+          dst: destinationAddr,
+          status: `0x${statusCode.toString(16)}`,
+          reason: result.reason,
+        });
         session.send(pdu.response({ command_status: statusCode }));
       }
     } catch (err: any) {
-      console.error(`[SMPP] submit_sm internal error: ${err.message}`);
+      logger.error("SMPP", "submit_sm internal error", { error: err.message });
       session.send(pdu.response({ command_status: smpp.ESME_RSYSERR }));
     }
   });
@@ -211,7 +227,7 @@ export function attachSessionHandlers(session: Session): void {
 
   // 4. Unbind
   session.on("unbind", (pdu: PDU) => {
-    console.log(`[SMPP] Client requested unbind for session=${boundSession?.sessionIdentifier || "unknown"}`);
+    logger.debug("SMPP", "Client requested unbind", { session: boundSession?.sessionIdentifier || "unknown" });
     session.send(pdu.response({ command_status: smpp.ESME_ROK }));
     if (boundSession) {
       smppSessionManager.unregisterSession(boundSession.sessionIdentifier, "CLIENT_UNBIND");
@@ -223,7 +239,7 @@ export function attachSessionHandlers(session: Session): void {
   // 5. Cleanup on Close or Error
   session.on("close", () => {
     if (boundSession) {
-      console.log(`[SMPP] Socket closed for session=${boundSession.sessionIdentifier}`);
+      logger.debug("SMPP", "Socket closed", { session: boundSession.sessionIdentifier });
       smppSessionManager.unregisterSession(boundSession.sessionIdentifier, "SOCKET_CLOSED");
       boundSession = null;
     }
@@ -231,7 +247,7 @@ export function attachSessionHandlers(session: Session): void {
 
   session.on("error", (err: Error) => {
     if (boundSession) {
-      console.warn(`[SMPP] Socket error on session=${boundSession.sessionIdentifier}: ${err.message}`);
+      logger.warn("SMPP", "Socket error", { session: boundSession.sessionIdentifier, error: err.message });
       smppSessionManager.unregisterSession(boundSession.sessionIdentifier, `SOCKET_ERROR: ${err.message}`);
       boundSession = null;
     }
