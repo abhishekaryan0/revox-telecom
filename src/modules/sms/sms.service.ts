@@ -4,6 +4,10 @@ import { ApiError } from "../../utils/api-error.js";
 import { decryptCredential } from "../../utils/crypto.js";
 import { logger } from "../../utils/logger.js";
 import { getSupplierAdapter, isBulkSmsBdSupplier } from "../supplier/adapters/adapter.factory.js";
+import {
+  getTodaySupplierAttemptCounts,
+  resolveDailySupplierCap,
+} from "../supplier/supplier.service.js";
 import { senderSelectionEngine } from "../sender-id/sender-id-selection.engine.js";
 import { senderIdService } from "../sender-id/sender-id.service.js";
 import { destinationResolverService } from "../switching/destination-resolver.service.js";
@@ -129,13 +133,30 @@ export const smsService = {
       metadataStatus: payload.networkMetadata?.metadataStatus ?? "PREFIX_ESTIMATE",
     });
 
-    const suppliers = await prisma.supplier.findMany({
+    const allActiveSuppliers = await prisma.supplier.findMany({
       where: { status: "ACTIVE" },
       include: {
         endpoints: true,
         credentials: { where: { isActive: true }, take: 1 },
       },
     });
+
+    const cappedSupplierIds = allActiveSuppliers
+      .filter((s) => s.dailyMessageLimit && s.dailyMessageLimit > 0)
+      .map((s) => s.id);
+    const todayAttemptCounts = await getTodaySupplierAttemptCounts(cappedSupplierIds);
+
+    const suppliers = allActiveSuppliers.filter((s) => {
+      const cap = resolveDailySupplierCap(s.id, s.dailyMessageLimitMin, s.dailyMessageLimit);
+      if (cap === null) return true;
+      return (todayAttemptCounts.get(s.id) || 0) < cap;
+    });
+
+    if (allActiveSuppliers.length > 0 && suppliers.length === 0) {
+      throw ApiError.tooManyRequests(
+        "All active upstream suppliers have reached their daily SMS limit"
+      );
+    }
 
     // Select supplier via routing engine decision or destination fallback
     let selectedSupplier = suppliers.find((s) => s.id === routeSim.selectedSupplier?.supplierId);

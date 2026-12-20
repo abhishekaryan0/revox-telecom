@@ -1,7 +1,14 @@
+import crypto from "crypto";
 import { prisma } from "../../lib/prisma.js";
 import { ApiError } from "../../utils/api-error.js";
 import { encryptCredential, decryptCredential, maskSecret } from "../../utils/crypto.js";
 import { getSupplierAdapter } from "./adapters/adapter.factory.js";
+import { parseListQuery } from "../../common/pagination/pagination.validation.js";
+import {
+  buildPaginationMeta,
+  buildDateRangeWhere,
+  buildOrderBy,
+} from "../../common/pagination/pagination.util.js";
 import {
   CreateSupplierInput,
   UpdateSupplierInput,
@@ -43,6 +50,8 @@ function serializeSupplier(supplier: any) {
     currentTps: supplier.currentTps,
     latencyMs: supplier.latencyMs,
     dailyTraffic: Number(supplier.dailyTraffic || 0),
+    dailyMessageLimitMin: supplier.dailyMessageLimitMin ?? null,
+    dailyMessageLimit: supplier.dailyMessageLimit ?? null,
     deliverySuccessRate: supplier.deliverySuccessRate,
     defaultSenderId: supplier.defaultSenderId,
     notes: supplier.notes,
@@ -70,7 +79,7 @@ export const supplierService = {
    * List suppliers with search, filter, pagination, and KPI aggregation
    */
   async list(query: ListSuppliersQuery) {
-    const { page, limit, search, protocol, status, country, sortBy, sortOrder } = query;
+    const { page, limit, search, protocol, status, country, startDate, endDate, sortBy, sortOrder } = query;
     const skip = (page - 1) * limit;
 
     const where: any = {};
@@ -96,12 +105,19 @@ export const supplierService = {
       where.country = { contains: country, mode: "insensitive" };
     }
 
-    const orderBy: any = {};
-    if (sortBy === "balance") {
-      orderBy.balance = { balance: sortOrder };
-    } else {
-      orderBy[sortBy] = sortOrder;
+    const sDate = startDate ? new Date(startDate) : undefined;
+    const eDate = endDate ? new Date(endDate) : undefined;
+    const dateRange = buildDateRangeWhere(
+      sDate && !Number.isNaN(sDate.getTime()) ? sDate : undefined,
+      eDate && !Number.isNaN(eDate.getTime()) ? eDate : undefined
+    );
+    if (dateRange) {
+      where.createdAt = dateRange;
     }
+
+    const orderBy = buildOrderBy(sortBy, sortOrder, {
+      balance: { balance: { balance: sortOrder } },
+    });
 
     const [suppliers, total, allSuppliersForStats] = await Promise.all([
       prisma.supplier.findMany({
@@ -141,12 +157,7 @@ export const supplierService = {
 
     return {
       items: suppliers.map(serializeSupplier),
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages: Math.ceil(total / limit) || 1,
-      },
+      pagination: buildPaginationMeta(page, limit, total),
       stats: {
         totalSuppliers: allSuppliersForStats.length,
         activeSuppliers: activeCount,
@@ -235,6 +246,8 @@ export const supplierService = {
         status: data.status,
         defaultCurrency: data.currency,
         tpsLimit: data.tpsLimit,
+        dailyMessageLimitMin: data.dailyMessageLimitMin ?? null,
+        dailyMessageLimit: data.dailyMessageLimit ?? null,
         timeoutMs: data.timeoutMs,
         retryCount: data.retryCount,
         dlrSupported: data.dlrSupported,
@@ -428,6 +441,10 @@ export const supplierService = {
         companyName: data.companyName !== undefined ? data.companyName?.trim() || null : undefined,
         country: data.country !== undefined ? data.country.trim() : undefined,
         protocol: data.protocol !== undefined ? data.protocol : undefined,
+        dailyMessageLimitMin:
+          data.dailyMessageLimitMin !== undefined ? data.dailyMessageLimitMin : undefined,
+        dailyMessageLimit:
+          data.dailyMessageLimit !== undefined ? data.dailyMessageLimit : undefined,
         apiBaseUrl: data.apiBaseUrl !== undefined ? data.apiBaseUrl?.trim() || null : undefined,
         authMethod: data.authType !== undefined ? data.authType : undefined,
         status: data.status !== undefined ? data.status : undefined,
@@ -747,9 +764,21 @@ export const supplierService = {
   /**
    * List all configured supplier buy rates / route costs across all upstream carriers
    */
-  async listAllRates() {
+  async listAllRates(rawQuery: Record<string, any> = {}) {
+    const { page, limit, skip, search, sortBy, sortOrder } = parseListQuery(rawQuery, {
+      allowedSortFields: ["updatedAt", "country", "prefix", "costPerSms", "supplierName"],
+      defaultSortBy: "updatedAt",
+      defaultSortOrder: "desc",
+    });
+
+    const supplierFilter: any = {};
+    if (rawQuery.supplierId && rawQuery.supplierId !== "ALL") {
+      supplierFilter.supplierId = String(rawQuery.supplierId);
+    }
+
     const [supplierRates, supplierRoutes] = await Promise.all([
       prisma.supplierRate.findMany({
+        where: supplierFilter,
         include: {
           supplier: {
             select: {
@@ -765,6 +794,7 @@ export const supplierService = {
         orderBy: { updatedAt: "desc" },
       }),
       prisma.supplierRoute.findMany({
+        where: supplierFilter,
         include: {
           supplier: {
             select: {
@@ -822,6 +852,98 @@ export const supplierService = {
       }
     }
 
-    return items;
+    let filtered = items;
+    if (rawQuery.country && rawQuery.country !== "ALL") {
+      const c = String(rawQuery.country).toLowerCase();
+      filtered = filtered.filter((i) => i.country.toLowerCase().includes(c));
+    }
+    if (rawQuery.currency && rawQuery.currency !== "ALL") {
+      const cur = String(rawQuery.currency).toUpperCase();
+      filtered = filtered.filter((i) => i.currency.toUpperCase() === cur);
+    }
+    if (search) {
+      const q = search.toLowerCase();
+      filtered = filtered.filter(
+        (i) =>
+          i.supplierName.toLowerCase().includes(q) ||
+          i.supplierCode.toLowerCase().includes(q) ||
+          i.country.toLowerCase().includes(q) ||
+          i.operator.toLowerCase().includes(q) ||
+          i.prefix.toLowerCase().includes(q)
+      );
+    }
+
+    filtered.sort((a, b) => {
+      const av = a[sortBy];
+      const bv = b[sortBy];
+      const cmp =
+        typeof av === "number" && typeof bv === "number"
+          ? av - bv
+          : new Date(av || 0).getTime() && sortBy === "updatedAt"
+          ? new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime()
+          : String(av || "").localeCompare(String(bv || ""));
+      return sortOrder === "asc" ? cmp : -cmp;
+    });
+
+    const total = filtered.length;
+    const paged = filtered.slice(skip, skip + limit);
+
+    return {
+      items: paged,
+      pagination: buildPaginationMeta(page, limit, total),
+    };
   },
 };
+
+/**
+ * Group today's (UTC) successful SupplierAttempt counts for the given supplier IDs.
+ */
+export async function getTodaySupplierAttemptCounts(
+  supplierIds: string[]
+): Promise<Map<string, number>> {
+  const counts = new Map<string, number>();
+  if (!supplierIds || supplierIds.length === 0) return counts;
+
+  const startOfTodayUtc = new Date();
+  startOfTodayUtc.setUTCHours(0, 0, 0, 0);
+
+  const grouped = await prisma.supplierAttempt.groupBy({
+    by: ["supplierId"],
+    where: {
+      supplierId: { in: supplierIds },
+      status: "SUCCESS",
+      createdAt: { gte: startOfTodayUtc },
+    },
+    _count: { id: true },
+  });
+
+  for (const row of grouped) {
+    counts.set(row.supplierId, row._count.id);
+  }
+  return counts;
+}
+
+/**
+ * Resolve the effective daily cap for a supplier:
+ * - null/0 maxLimit => null (unlimited)
+ * - null/0 minLimit or minLimit >= maxLimit => maxLimit (exact cap)
+ * - otherwise deterministically hashes (supplierId + YYYY-MM-DD) into [minLimit, maxLimit].
+ */
+export function resolveDailySupplierCap(
+  supplierId: string,
+  minLimit?: number | null,
+  maxLimit?: number | null
+): number | null {
+  if (!maxLimit || maxLimit <= 0) return null;
+  if (!minLimit || minLimit <= 0 || minLimit >= maxLimit) return maxLimit;
+
+  const utcDate = new Date().toISOString().slice(0, 10);
+  const hashHex = crypto
+    .createHash("sha256")
+    .update(`${supplierId}:${utcDate}`)
+    .digest("hex")
+    .slice(0, 8);
+  const hashInt = parseInt(hashHex, 16);
+  const span = maxLimit - minLimit + 1;
+  return minLimit + (hashInt % span);
+}

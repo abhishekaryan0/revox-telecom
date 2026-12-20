@@ -4,6 +4,12 @@ import smpp from "smpp";
 import { prisma } from "../../lib/prisma.js";
 import { ApiError } from "../../utils/api-error.js";
 import { decryptCredential } from "../../utils/crypto.js";
+import { parseListQuery } from "../../common/pagination/pagination.validation.js";
+import {
+  buildPaginationMeta,
+  buildDateRangeWhere,
+  buildOrderBy,
+} from "../../common/pagination/pagination.util.js";
 import { logger } from "../../utils/logger.js";
 import { ipWhitelistService } from "../ip-whitelist/ip-whitelist.service.js";
 import { CreateSmppAccountInput, UpdateSmppAccountInput } from "./smpp.schema.js";
@@ -15,6 +21,10 @@ import {
   NetworkMetadataStatus,
 } from "../switching/routing-engine.service.js";
 import { getSupplierAdapter, isBulkSmsBdSupplier } from "../supplier/adapters/adapter.factory.js";
+import {
+  getTodaySupplierAttemptCounts,
+  resolveDailySupplierCap,
+} from "../supplier/supplier.service.js";
 import { dlrPolicyService } from "../dlr-retry/dlr-policy.service.js";
 import { dlrRetryEngine } from "../dlr-retry/dlr-retry.engine.js";
 import { smppSessionManager } from "./smpp-session.manager.js";
@@ -253,45 +263,46 @@ export const smppService = {
   /**
    * List SMPP accounts (search, filter, pagination, stats)
    */
-  async listAccounts(query: {
-    page?: number | string;
-    limit?: number | string;
-    search?: string;
-    status?: string;
-    customerId?: string;
-  }) {
-    const page = Math.max(1, Number(query.page) || 1);
-    const limit = Math.min(100, Math.max(1, Number(query.limit) || 50));
-    const skip = (page - 1) * limit;
+  async listAccounts(query: Record<string, any> = {}) {
+    const { page, limit, skip, search, status, sortBy, sortOrder, startDate, endDate } =
+      parseListQuery(query, {
+        allowedSortFields: ["createdAt", "systemId", "accountName", "accountStatus", "tpsLimit"],
+        defaultSortBy: "createdAt",
+        defaultSortOrder: "desc",
+      });
 
     const where: any = {
       deletedAt: null,
     };
 
-    if (query.customerId) {
-      where.customerId = query.customerId;
+    if (query.customerId && query.customerId !== "ALL") {
+      where.customerId = String(query.customerId);
     }
 
-    if (query.status && query.status !== "ALL") {
-      where.accountStatus = query.status;
+    if (status && status !== "ALL") {
+      where.accountStatus = status;
     }
 
-    if (query.search && query.search.trim()) {
-      const s = query.search.trim();
+    const dateRange = buildDateRangeWhere(startDate, endDate);
+    if (dateRange) {
+      where.createdAt = dateRange;
+    }
+
+    if (search) {
       where.OR = [
-        { systemId: { contains: s, mode: "insensitive" } },
-        { accountName: { contains: s, mode: "insensitive" } },
-        { accountCode: { contains: s, mode: "insensitive" } },
-        { customer: { displayName: { contains: s, mode: "insensitive" } } },
-        { customer: { customerCode: { contains: s, mode: "insensitive" } } },
-        { allowedIps: { some: { ipAddress: { contains: s } } } },
+        { systemId: { contains: search, mode: "insensitive" } },
+        { accountName: { contains: search, mode: "insensitive" } },
+        { accountCode: { contains: search, mode: "insensitive" } },
+        { customer: { displayName: { contains: search, mode: "insensitive" } } },
+        { customer: { customerCode: { contains: search, mode: "insensitive" } } },
+        { allowedIps: { some: { ipAddress: { contains: search } } } },
       ];
     }
 
     const [items, total, statsGroup] = await Promise.all([
       prisma.customerSmppAccount.findMany({
         where,
-        orderBy: { createdAt: "desc" },
+        orderBy: buildOrderBy(sortBy, sortOrder),
         skip,
         take: limit,
         include: {
@@ -404,12 +415,7 @@ export const smppService = {
 
     return {
       items: formattedItems,
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages: Math.ceil(total / limit) || 1,
-      },
+      pagination: buildPaginationMeta(page, limit, total),
       stats: {
         totalAccounts,
         activeAccounts,
@@ -1233,13 +1239,33 @@ export const smppService = {
       metadataStatus: params.networkMetadata?.metadataStatus ?? "PREFIX_ESTIMATE",
     });
 
-    const suppliers = await prisma.supplier.findMany({
+    const allActiveSuppliers = await prisma.supplier.findMany({
       where: { status: "ACTIVE" },
       include: {
         endpoints: true,
         credentials: { where: { isActive: true }, take: 1 },
       },
     });
+
+    const cappedSupplierIds = allActiveSuppliers
+      .filter((s) => s.dailyMessageLimit && s.dailyMessageLimit > 0)
+      .map((s) => s.id);
+    const todayAttemptCounts = await getTodaySupplierAttemptCounts(cappedSupplierIds);
+
+    const suppliers = allActiveSuppliers.filter((s) => {
+      const cap = resolveDailySupplierCap(s.id, s.dailyMessageLimitMin, s.dailyMessageLimit);
+      if (cap === null) return true;
+      return (todayAttemptCounts.get(s.id) || 0) < cap;
+    });
+
+    if (allActiveSuppliers.length > 0 && suppliers.length === 0) {
+      logger.warn("SMPP", `[${correlationId}] All active upstream suppliers reached daily SMS limit`);
+      return {
+        success: false,
+        errorCode: 0x00000058, // ESME_RTHROTTLED
+        reason: "All active upstream suppliers have reached their daily SMS limit",
+      };
+    }
 
     let selectedSupplier = suppliers.find((s) => s.id === routeSim.selectedSupplier?.supplierId);
     if (!selectedSupplier) {

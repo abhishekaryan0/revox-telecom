@@ -105,8 +105,8 @@ export const customerController = {
     sendSuccess(res, result, "Rate assigned successfully");
   },
 
-  async listAllApiCredentials(_req: Request, res: Response) {
-    const result = await customerService.listAllApiCredentials();
+  async listAllApiCredentials(req: Request, res: Response) {
+    const result = await customerService.listAllApiCredentials(req.query as any);
     sendSuccess(res, result, "All customer API credentials retrieved successfully");
   },
 
@@ -115,13 +115,13 @@ export const customerController = {
     sendSuccess(res, result, "Gateway ingress sessions retrieved successfully");
   },
 
-  async listAllRates(_req: Request, res: Response) {
-    const result = await customerService.listAllRates();
+  async listAllRates(req: Request, res: Response) {
+    const result = await customerService.listAllRates(req.query as any);
     sendSuccess(res, result, "All customer selling rates retrieved successfully");
   },
 
-  async listAllWallets(_req: Request, res: Response) {
-    const result = await customerService.listAllWallets();
+  async listAllWallets(req: Request, res: Response) {
+    const result = await customerService.listAllWallets(req.query as any);
     sendSuccess(res, result, "All customer wallets retrieved successfully");
   },
 

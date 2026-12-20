@@ -1,6 +1,12 @@
 import { prisma } from "../../lib/prisma.js";
 import { ApiError } from "../../utils/api-error.js";
 import { generateCustomerApiCredentialPair } from "../../utils/crypto.js";
+import { parseListQuery } from "../../common/pagination/pagination.validation.js";
+import {
+  buildPaginationMeta,
+  buildDateRangeWhere,
+  buildOrderBy,
+} from "../../common/pagination/pagination.util.js";
 import {
   CreateCustomerInput,
   UpdateCustomerInput,
@@ -67,7 +73,7 @@ export const customerService = {
    */
   async list(query: ListCustomersQuery) {
     const page = Math.max(1, Number(query.page) || 1);
-    const limit = Math.max(1, Math.min(100, Number(query.limit) || 20));
+    const limit = Math.max(1, Math.min(100, Number(query.limit) || 25));
     const skip = (page - 1) * limit;
     const search = query.search?.trim();
     const status = query.status || "ALL";
@@ -100,8 +106,17 @@ export const customerService = {
       where.country = { contains: country, mode: "insensitive" };
     }
 
-    const orderBy: any = {};
-    orderBy[sortBy] = sortOrder;
+    const startDate = query.startDate ? new Date(query.startDate) : undefined;
+    const endDate = query.endDate ? new Date(query.endDate) : undefined;
+    const dateRange = buildDateRangeWhere(
+      startDate && !Number.isNaN(startDate.getTime()) ? startDate : undefined,
+      endDate && !Number.isNaN(endDate.getTime()) ? endDate : undefined
+    );
+    if (dateRange) {
+      where.createdAt = dateRange;
+    }
+
+    const orderBy = buildOrderBy(sortBy, sortOrder);
 
     const [customers, total, allCustomersForStats] = await Promise.all([
       prisma.customer.findMany({
@@ -154,12 +169,7 @@ export const customerService = {
 
     return {
       items: customers.map(serializeCustomer),
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages: Math.ceil(total / limit) || 1,
-      },
+      pagination: buildPaginationMeta(page, limit, total),
       stats: {
         totalCustomers: allCustomersForStats.length,
         activeCustomers: activeCount,
@@ -811,30 +821,67 @@ export const customerService = {
   /**
    * List all provisioned HTTP API credentials across all customers
    */
-  async listAllApiCredentials() {
-    const credentials = await prisma.customerApiCredential.findMany({
-      include: {
-        customer: {
+  async listAllApiCredentials(rawQuery: Record<string, any> = {}) {
+    const { page, limit, skip, search, status, sortBy, sortOrder, startDate, endDate } =
+      parseListQuery(rawQuery, {
+        allowedSortFields: ["createdAt", "name", "status", "lastUsedAt"],
+        defaultSortBy: "createdAt",
+        defaultSortOrder: "desc",
+      });
+
+    const where: any = {};
+    if (status && status !== "ALL") {
+      where.status = status;
+    }
+    if (rawQuery.customerId) {
+      where.customerId = String(rawQuery.customerId);
+    }
+    const dateRange = buildDateRangeWhere(startDate, endDate);
+    if (dateRange) {
+      where.createdAt = dateRange;
+    }
+    if (search) {
+      where.OR = [
+        { name: { contains: search, mode: "insensitive" } },
+        { apiKeyId: { contains: search, mode: "insensitive" } },
+        { customer: { displayName: { contains: search, mode: "insensitive" } } },
+        { customer: { customerCode: { contains: search, mode: "insensitive" } } },
+        { customer: { companyName: { contains: search, mode: "insensitive" } } },
+      ];
+    }
+
+    const [credentials, total, activeCredentials, revokedCredentials, activeCustomerTps] =
+      await Promise.all([
+        prisma.customerApiCredential.findMany({
+          where,
+          skip,
+          take: limit,
           include: {
-            apiConfiguration: true,
-            ipWhitelists: { where: { status: "ACTIVE" } },
-            _count: {
-              select: {
-                messages: true,
-                requestLogs: true,
+            customer: {
+              include: {
+                apiConfiguration: true,
+                ipWhitelists: { where: { status: "ACTIVE" } },
+                _count: {
+                  select: {
+                    messages: true,
+                    requestLogs: true,
+                  },
+                },
               },
             },
           },
-        },
-      },
-      orderBy: { createdAt: "desc" },
-    });
+          orderBy: buildOrderBy(sortBy, sortOrder),
+        }),
+        prisma.customerApiCredential.count({ where }),
+        prisma.customerApiCredential.count({ where: { status: "ACTIVE" } }),
+        prisma.customerApiCredential.count({ where: { status: "REVOKED" } }),
+        prisma.customerApiCredential.findMany({
+          where: { status: "ACTIVE" },
+          select: { customer: { select: { maximumTPS: true } } },
+        }),
+      ]);
 
-    const activeCount = credentials.filter((c) => c.status === "ACTIVE").length;
-    const revokedCount = credentials.filter((c) => c.status === "REVOKED").length;
-    const totalTps = credentials
-      .filter((c) => c.status === "ACTIVE")
-      .reduce((sum, c) => sum + (c.customer.maximumTPS || 0), 0);
+    const totalTps = activeCustomerTps.reduce((sum, c) => sum + (c.customer.maximumTPS || 0), 0);
 
     return {
       items: credentials.map((c) => ({
@@ -862,10 +909,11 @@ export const customerService = {
           requestCount: c.customer._count.requestLogs,
         },
       })),
+      pagination: buildPaginationMeta(page, limit, total),
       stats: {
-        totalCredentials: credentials.length,
-        activeCredentials: activeCount,
-        revokedCredentials: revokedCount,
+        totalCredentials: activeCredentials + revokedCredentials,
+        activeCredentials,
+        revokedCredentials,
         totalTps,
       },
     };
@@ -945,66 +993,137 @@ export const customerService = {
   /**
    * List all configured customer selling rates across all customers
    */
-  async listAllRates() {
-    const rates = await prisma.customerRate.findMany({
-      include: {
-        customer: {
-          select: {
-            id: true,
-            customerCode: true,
-            displayName: true,
-            companyName: true,
-            billingCurrency: true,
+  async listAllRates(rawQuery: Record<string, any> = {}) {
+    const { page, limit, skip, search, sortBy, sortOrder, startDate, endDate } =
+      parseListQuery(rawQuery, {
+        allowedSortFields: ["updatedAt", "country", "prefix", "rate", "effectiveFrom"],
+        defaultSortBy: "updatedAt",
+        defaultSortOrder: "desc",
+      });
+
+    const where: any = {};
+    if (rawQuery.customerId) {
+      where.customerId = String(rawQuery.customerId);
+    }
+    if (rawQuery.country && rawQuery.country !== "ALL") {
+      where.country = { contains: String(rawQuery.country), mode: "insensitive" };
+    }
+    if (rawQuery.currency && rawQuery.currency !== "ALL") {
+      where.currency = String(rawQuery.currency).toUpperCase();
+    }
+    const dateRange = buildDateRangeWhere(startDate, endDate);
+    if (dateRange) {
+      where.updatedAt = dateRange;
+    }
+    if (search) {
+      where.OR = [
+        { country: { contains: search, mode: "insensitive" } },
+        { prefix: { contains: search, mode: "insensitive" } },
+        { customer: { displayName: { contains: search, mode: "insensitive" } } },
+        { customer: { customerCode: { contains: search, mode: "insensitive" } } },
+      ];
+    }
+
+    const [rates, total] = await Promise.all([
+      prisma.customerRate.findMany({
+        where,
+        skip,
+        take: limit,
+        include: {
+          customer: {
+            select: {
+              id: true,
+              customerCode: true,
+              displayName: true,
+              companyName: true,
+              billingCurrency: true,
+            },
           },
         },
-      },
-      orderBy: { updatedAt: "desc" },
-    });
+        orderBy: buildOrderBy(sortBy, sortOrder),
+      }),
+      prisma.customerRate.count({ where }),
+    ]);
 
-    return rates.map((r) => ({
-      id: r.id,
-      customerId: r.customerId,
-      customerName: r.customer.displayName,
-      customerCode: r.customer.customerCode,
-      country: r.country,
-      prefix: r.prefix,
-      rate: Number(r.rate),
-      currency: r.currency,
-      effectiveFrom: r.effectiveFrom,
-      updatedAt: r.updatedAt,
-    }));
+    return {
+      items: rates.map((r) => ({
+        id: r.id,
+        customerId: r.customerId,
+        customerName: r.customer.displayName,
+        customerCode: r.customer.customerCode,
+        country: r.country,
+        prefix: r.prefix,
+        rate: Number(r.rate),
+        currency: r.currency,
+        effectiveFrom: r.effectiveFrom,
+        updatedAt: r.updatedAt,
+      })),
+      pagination: buildPaginationMeta(page, limit, total),
+    };
   },
 
   /**
    * List all customer wallets with balances, credit limits, and recent transactions
    */
-  async listAllWallets() {
-    const wallets = await prisma.customerWallet.findMany({
-      include: {
-        customer: {
-          select: {
-            id: true,
-            customerCode: true,
-            displayName: true,
-            companyName: true,
-            creditLimit: true,
-            billingCurrency: true,
-            accountStatus: true,
-          },
-        },
-        transactions: {
-          take: 3,
-          orderBy: { createdAt: "desc" },
-        },
-      },
-      orderBy: { updatedAt: "desc" },
+  async listAllWallets(rawQuery: Record<string, any> = {}) {
+    const { page, limit, skip, search, status, sortBy, sortOrder } = parseListQuery(rawQuery, {
+      allowedSortFields: ["updatedAt", "balance", "reservedBalance", "createdAt"],
+      defaultSortBy: "updatedAt",
+      defaultSortOrder: "desc",
     });
 
-    const totalBalance = wallets.reduce((acc, w) => acc + Number(w.balance), 0);
-    const totalCreditLimit = wallets.reduce(
-      (acc, w) => acc + Number(w.customer.creditLimit || 0),
-      0
-    );
+    const where: any = {};
+    if (rawQuery.currency && rawQuery.currency !== "ALL") {
+      where.currency = String(rawQuery.currency).toUpperCase();
+    }
+    if (status && status !== "ALL") {
+      where.customer = { ...(where.customer || {}), accountStatus: status };
+    }
+    if (search) {
+      where.OR = [
+        { currency: { contains: search, mode: "insensitive" } },
+        { customer: { displayName: { contains: search, mode: "insensitive" } } },
+        { customer: { customerCode: { contains: search, mode: "insensitive" } } },
+        { customer: { companyName: { contains: search, mode: "insensitive" } } },
+      ];
+    }
+
+    const [wallets, total, allWalletAgg, creditLimitAgg] = await Promise.all([
+      prisma.customerWallet.findMany({
+        where,
+        skip,
+        take: limit,
+        include: {
+          customer: {
+            select: {
+              id: true,
+              customerCode: true,
+              displayName: true,
+              companyName: true,
+              creditLimit: true,
+              billingCurrency: true,
+              accountStatus: true,
+            },
+          },
+          transactions: {
+            take: 3,
+            orderBy: { createdAt: "desc" },
+          },
+        },
+        orderBy: buildOrderBy(sortBy, sortOrder),
+      }),
+      prisma.customerWallet.count({ where }),
+      prisma.customerWallet.aggregate({
+        _sum: { balance: true },
+        _count: { id: true },
+      }),
+      prisma.customer.aggregate({
+        _sum: { creditLimit: true },
+      }),
+    ]);
+
+    const totalBalance = Number(allWalletAgg._sum.balance || 0);
+    const totalCreditLimit = Number(creditLimitAgg._sum.creditLimit || 0);
 
     return {
       items: wallets.map((w) => {
@@ -1036,10 +1155,11 @@ export const customerService = {
           updatedAt: w.updatedAt,
         };
       }),
+      pagination: buildPaginationMeta(page, limit, total),
       stats: {
         totalBalance,
         totalCreditLimit,
-        totalWallets: wallets.length,
+        totalWallets: allWalletAgg._count.id,
       },
     };
   },
@@ -1047,15 +1167,27 @@ export const customerService = {
   /**
    * List all wallet transactions across all customers with search and filters
    */
-  async listAllTransactions(query: { page?: number; limit?: number; type?: string; search?: string }) {
-    const page = Math.max(1, Number(query.page) || 1);
-    const limit = Math.max(1, Math.min(100, Number(query.limit) || 50));
-    const skip = (page - 1) * limit;
-    const type = query.type && query.type !== "ALL" ? (query.type as any) : undefined;
-    const search = query.search?.trim();
+  async listAllTransactions(rawQuery: Record<string, any> = {}) {
+    const { page, limit, skip, search, sortBy, sortOrder, startDate, endDate } = parseListQuery(
+      rawQuery,
+      {
+        allowedSortFields: ["createdAt", "amount", "type"],
+        defaultSortBy: "createdAt",
+        defaultSortOrder: "desc",
+      }
+    );
 
     const where: any = {};
-    if (type) where.type = type;
+    if (rawQuery.type && rawQuery.type !== "ALL") {
+      where.type = rawQuery.type;
+    }
+    if (rawQuery.customerId) {
+      where.customerId = String(rawQuery.customerId);
+    }
+    const dateRange = buildDateRangeWhere(startDate, endDate);
+    if (dateRange) {
+      where.createdAt = dateRange;
+    }
     if (search) {
       where.OR = [
         { description: { contains: search, mode: "insensitive" } },
@@ -1066,12 +1198,12 @@ export const customerService = {
       ];
     }
 
-    const [transactions, total, allStats] = await Promise.all([
+    const [transactions, total, statsGroup] = await Promise.all([
       prisma.customerWalletTransaction.findMany({
         where,
         skip,
         take: limit,
-        orderBy: { createdAt: "desc" },
+        orderBy: buildOrderBy(sortBy, sortOrder),
         include: {
           customer: {
             select: {
@@ -1084,23 +1216,24 @@ export const customerService = {
         },
       }),
       prisma.customerWalletTransaction.count({ where }),
-      prisma.customerWalletTransaction.findMany({
-        select: {
-          type: true,
-          amount: true,
-        },
+      prisma.customerWalletTransaction.groupBy({
+        by: ["type"],
+        _sum: { amount: true },
+        _count: { id: true },
       }),
     ]);
 
-    const totalDeposits = allStats
-      .filter((t) => t.type === "DEPOSIT")
-      .reduce((sum, t) => sum + Number(t.amount), 0);
-    const totalRefunds = allStats
-      .filter((t) => t.type === "REFUND")
-      .reduce((sum, t) => sum + Number(t.amount), 0);
-    const totalCharges = allStats
-      .filter((t) => t.type === "SMS_DEDUCTION")
-      .reduce((sum, t) => sum + Number(t.amount), 0);
+    let totalDeposits = 0;
+    let totalRefunds = 0;
+    let totalCharges = 0;
+    let totalCount = 0;
+    for (const row of statsGroup) {
+      const amt = Number(row._sum.amount || 0);
+      totalCount += row._count.id;
+      if (row.type === "DEPOSIT") totalDeposits = amt;
+      else if (row.type === "REFUND") totalRefunds = amt;
+      else if (row.type === "SMS_DEDUCTION") totalCharges = amt;
+    }
 
     return {
       items: transactions.map((t) => ({
@@ -1118,17 +1251,12 @@ export const customerService = {
         description: t.description,
         createdAt: t.createdAt,
       })),
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages: Math.ceil(total / limit) || 1,
-      },
+      pagination: buildPaginationMeta(page, limit, total),
       stats: {
         totalDeposits,
         totalRefunds,
         totalCharges,
-        totalCount: allStats.length,
+        totalCount,
       },
     };
   },
@@ -1205,64 +1333,63 @@ export const customerService = {
   /**
    * List all gateway messages across customers with DLR & upstream carrier correlation
    */
-  async listAllMessages(query: {
-    page?: number;
-    limit?: number;
-    status?: string;
-    category?: string;
-    search?: string;
-    customerId?: string;
-    supplierId?: string;
-  }) {
-    const page = Math.max(1, Number(query.page) || 1);
-    const limit = Math.min(100, Math.max(1, Number(query.limit) || 50));
-    const skip = (page - 1) * limit;
+  async listAllMessages(rawQuery: Record<string, any> = {}) {
+    const { page, limit, skip, search, status, sortBy, sortOrder, startDate, endDate } =
+      parseListQuery(rawQuery, {
+        allowedSortFields: ["createdAt", "status", "rate", "cost", "recipient", "senderId"],
+        defaultSortBy: "createdAt",
+        defaultSortOrder: "desc",
+      });
 
     const where: any = {};
 
-    if (query.customerId) {
-      where.customerId = query.customerId;
+    if (rawQuery.customerId && rawQuery.customerId !== "ALL") {
+      where.customerId = String(rawQuery.customerId);
     }
-    if (query.supplierId) {
-      where.supplierId = query.supplierId;
+    if (rawQuery.supplierId && rawQuery.supplierId !== "ALL") {
+      where.supplierId = String(rawQuery.supplierId);
+    }
+    const dateRange = buildDateRangeWhere(startDate, endDate);
+    if (dateRange) {
+      where.createdAt = dateRange;
     }
 
     // Category or Status filtering
-    if (query.category === "failed") {
+    const category = rawQuery.category ? String(rawQuery.category) : undefined;
+    if (category === "failed") {
       where.status = { in: ["FAILED", "UNDELIVERED", "REJECTED"] };
-    } else if (query.category === "pending") {
+    } else if (category === "pending") {
       where.status = { in: ["ACCEPTED", "SUBMITTED"] };
-    } else if (query.category === "delivered") {
+    } else if (category === "delivered") {
       where.status = "DELIVERED";
-    } else if (query.status && query.status !== "ALL") {
-      if (query.status === "DELIVRD") {
+    } else if (status && status !== "ALL") {
+      if (status === "DELIVRD") {
         where.status = "DELIVERED";
-      } else if (query.status === "UNDELIV") {
+      } else if (status === "UNDELIV") {
         where.status = { in: ["FAILED", "UNDELIVERED", "REJECTED"] };
-      } else if (query.status === "PENDING") {
+      } else if (status === "PENDING") {
         where.status = { in: ["ACCEPTED", "SUBMITTED"] };
       } else {
-        where.status = query.status;
+        where.status = status;
       }
     }
 
-    if (query.search && query.search.trim()) {
-      const s = query.search.trim();
+    if (search) {
       where.OR = [
-        { messageId: { contains: s, mode: "insensitive" } },
-        { supplierMessageId: { contains: s, mode: "insensitive" } },
-        { recipient: { contains: s } },
-        { senderId: { contains: s, mode: "insensitive" } },
-        { content: { contains: s, mode: "insensitive" } },
-        { customer: { displayName: { contains: s, mode: "insensitive" } } },
-        { customer: { customerCode: { contains: s, mode: "insensitive" } } },
+        { messageId: { contains: search, mode: "insensitive" } },
+        { supplierMessageId: { contains: search, mode: "insensitive" } },
+        { recipient: { contains: search } },
+        { senderId: { contains: search, mode: "insensitive" } },
+        { content: { contains: search, mode: "insensitive" } },
+        { customer: { displayName: { contains: search, mode: "insensitive" } } },
+        { customer: { customerCode: { contains: search, mode: "insensitive" } } },
       ];
     }
 
     const [messages, total, allSuppliers, statsGroup] = await Promise.all([
       prisma.customerMessage.findMany({
         where,
-        orderBy: { createdAt: "desc" },
+        orderBy: buildOrderBy(sortBy, sortOrder),
         skip,
         take: limit,
         include: {
@@ -1372,12 +1499,7 @@ export const customerService = {
 
     return {
       items,
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages: Math.ceil(total / limit) || 1,
-      },
+      pagination: buildPaginationMeta(page, limit, total),
       stats: {
         totalSubmitted,
         delivered: deliveredCount,

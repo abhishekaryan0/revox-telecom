@@ -2,6 +2,8 @@ import ipaddr from "ipaddr.js";
 import { prisma } from "../../lib/prisma.js";
 import { ApiError } from "../../utils/api-error.js";
 import { logger } from "../../utils/logger.js";
+import { parseListQuery } from "../../common/pagination/pagination.validation.js";
+import { buildPaginationMeta, buildDateRangeWhere, buildOrderBy } from "../../common/pagination/pagination.util.js";
 import {
   CreateIpWhitelistInput,
   UpdateIpWhitelistInput,
@@ -303,34 +305,43 @@ export const ipWhitelistService = {
   /**
    * List IP Whitelist Rules with pagination, search, and filters
    */
-  async listRules(query: IpWhitelistQueryParams) {
-    const { page, limit, search, status, protocol, customerId } = query;
-    const skip = (page - 1) * limit;
+  async listRules(query: IpWhitelistQueryParams & Record<string, any>) {
+    const { page, limit, skip, search, status, sortBy, sortOrder, startDate, endDate } =
+      parseListQuery(query, {
+        allowedSortFields: ["createdAt", "ipAddress", "status", "targetProtocol"],
+        defaultSortBy: "createdAt",
+        defaultSortOrder: "desc",
+      });
+    const { protocol, customerId } = query;
 
     const where: any = {
       deletedAt: null,
     };
 
-    if (customerId) {
+    if (customerId && customerId !== "ALL") {
       where.customerId = customerId;
     }
 
-    if (status !== "ALL") {
+    if (status && status !== "ALL") {
       where.status = status;
     }
 
-    if (protocol !== "ALL") {
+    if (protocol && protocol !== "ALL") {
       where.targetProtocol = protocol;
     }
 
-    if (search && search.trim()) {
-      const s = search.trim();
+    const dateRange = buildDateRangeWhere(startDate, endDate);
+    if (dateRange) {
+      where.createdAt = dateRange;
+    }
+
+    if (search) {
       where.OR = [
-        { ipAddress: { contains: s, mode: "insensitive" } },
-        { description: { contains: s, mode: "insensitive" } },
-        { customer: { displayName: { contains: s, mode: "insensitive" } } },
-        { customer: { customerCode: { contains: s, mode: "insensitive" } } },
-        { customer: { companyName: { contains: s, mode: "insensitive" } } },
+        { ipAddress: { contains: search, mode: "insensitive" } },
+        { description: { contains: search, mode: "insensitive" } },
+        { customer: { displayName: { contains: search, mode: "insensitive" } } },
+        { customer: { customerCode: { contains: search, mode: "insensitive" } } },
+        { customer: { companyName: { contains: search, mode: "insensitive" } } },
       ];
     }
 
@@ -340,7 +351,7 @@ export const ipWhitelistService = {
         where,
         skip,
         take: limit,
-        orderBy: { createdAt: "desc" },
+        orderBy: buildOrderBy(sortBy, sortOrder),
         include: {
           customer: {
             select: {
@@ -355,13 +366,12 @@ export const ipWhitelistService = {
       }),
     ]);
 
+    const pagination = buildPaginationMeta(page, limit, total);
     return {
       rules,
       pagination: {
-        total,
-        page,
-        limit,
-        pages: Math.ceil(total / limit) || 1,
+        ...pagination,
+        pages: pagination.totalPages,
       },
     };
   },
@@ -873,13 +883,12 @@ export const ipWhitelistService = {
       }),
     ]);
 
+    const pagination = buildPaginationMeta(page, limit, total);
     return {
       logs,
       pagination: {
-        total,
-        page,
-        limit,
-        pages: Math.ceil(total / limit) || 1,
+        ...pagination,
+        pages: pagination.totalPages,
       },
     };
   },

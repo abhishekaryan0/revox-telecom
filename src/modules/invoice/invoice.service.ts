@@ -1,5 +1,7 @@
 import { prisma } from "../../lib/prisma.js";
 import { ApiError } from "../../utils/api-error.js";
+import { parseListQuery } from "../../common/pagination/pagination.validation.js";
+import { buildPaginationMeta, buildOrderBy } from "../../common/pagination/pagination.util.js";
 import {
   CreateManualInvoiceInput,
   GenerateTrafficInvoiceInput,
@@ -110,9 +112,14 @@ export const invoiceService = {
   /**
    * List Invoices with pagination, filters, and customer details
    */
-  async listInvoices(query: ListInvoicesQueryParams) {
-    const { page, limit, search, status, customerId, startDate, endDate } = query;
-    const skip = (page - 1) * limit;
+  async listInvoices(query: ListInvoicesQueryParams & Record<string, any>) {
+    const { page, limit, skip, search, status, sortBy, sortOrder, startDate, endDate } =
+      parseListQuery(query, {
+        allowedSortFields: ["issueDate", "dueDate", "totalAmount", "balanceDue", "status", "createdAt"],
+        defaultSortBy: "issueDate",
+        defaultSortOrder: "desc",
+      });
+    const customerId = query.customerId;
 
     const where: any = {
       deletedAt: null,
@@ -128,19 +135,18 @@ export const invoiceService = {
 
     if (startDate || endDate) {
       where.issueDate = {};
-      if (startDate) where.issueDate.gte = new Date(startDate);
-      if (endDate) where.issueDate.lte = new Date(endDate);
+      if (startDate) where.issueDate.gte = startDate;
+      if (endDate) where.issueDate.lte = endDate;
     }
 
-    if (search && search.trim()) {
-      const s = search.trim();
+    if (search) {
       where.OR = [
-        { invoiceNumber: { contains: s, mode: "insensitive" } },
-        { period: { contains: s, mode: "insensitive" } },
-        { notes: { contains: s, mode: "insensitive" } },
-        { customer: { displayName: { contains: s, mode: "insensitive" } } },
-        { customer: { customerCode: { contains: s, mode: "insensitive" } } },
-        { customer: { companyName: { contains: s, mode: "insensitive" } } },
+        { invoiceNumber: { contains: search, mode: "insensitive" } },
+        { period: { contains: search, mode: "insensitive" } },
+        { notes: { contains: search, mode: "insensitive" } },
+        { customer: { displayName: { contains: search, mode: "insensitive" } } },
+        { customer: { customerCode: { contains: search, mode: "insensitive" } } },
+        { customer: { companyName: { contains: search, mode: "insensitive" } } },
       ];
     }
 
@@ -150,7 +156,7 @@ export const invoiceService = {
         where,
         skip,
         take: limit,
-        orderBy: { issueDate: "desc" },
+        orderBy: buildOrderBy(sortBy, sortOrder),
         include: {
           customer: {
             select: {
@@ -183,13 +189,12 @@ export const invoiceService = {
       return inv;
     });
 
+    const pagination = buildPaginationMeta(page, limit, total);
     return {
       items: updatedItems,
       pagination: {
-        total,
-        page,
-        limit,
-        pages: Math.ceil(total / limit) || 1,
+        ...pagination,
+        pages: pagination.totalPages,
       },
     };
   },

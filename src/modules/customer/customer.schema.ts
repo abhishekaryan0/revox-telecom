@@ -26,12 +26,14 @@ export const updateCustomerSchema = createCustomerSchema.partial();
 
 export const listCustomersQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(1).max(100).default(20),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
   search: z.string().trim().optional(),
   status: z.enum(["ALL", "ACTIVE", "INACTIVE", "SUSPENDED"]).default("ALL"),
   connectionType: z.enum(["ALL", "HTTP", "SMPP", "BOTH"]).default("ALL"),
   country: z.string().trim().optional(),
-  sortBy: z.enum(["createdAt", "displayName", "customerCode", "maximumTPS"]).default("createdAt"),
+  startDate: z.string().trim().optional(),
+  endDate: z.string().trim().optional(),
+  sortBy: z.enum(["createdAt", "displayName", "customerCode", "maximumTPS", "accountStatus"]).default("createdAt"),
   sortOrder: z.enum(["asc", "desc"]).default("desc"),
 });
 

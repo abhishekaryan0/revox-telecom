@@ -118,6 +118,7 @@ model AuditLog {
 
   @@index([userId])
   @@index([action])
+  @@index([createdAt])
   @@map("audit_logs")
 }
 
@@ -146,6 +147,8 @@ model Supplier {
   currentTps            Int                      @default(0) @map("current_tps")
   latencyMs             Int                      @default(0) @map("latency_ms")
   dailyTraffic          BigInt                   @default(0) @map("daily_traffic")
+  dailyMessageLimitMin  Int?                     @map("daily_message_limit_min")
+  dailyMessageLimit     Int?                     @map("daily_message_limit")
   deliverySuccessRate   Float                    @default(100.0) @map("delivery_success_rate")
   defaultSenderId       String?                  @default("REVOX") @map("default_sender_id")
   notes                 String?
@@ -618,6 +621,8 @@ model CustomerWalletTransaction {
 
   @@index([customerId])
   @@index([walletId])
+  @@index([customerId, createdAt])
+  @@index([type, createdAt])
   @@map("customer_wallet_transactions")
 }
 
@@ -658,6 +663,8 @@ model CustomerApiRequestLog {
   @@index([customerId])
   @@index([endpoint])
   @@index([createdAt])
+  @@index([customerId, createdAt])
+  @@index([statusCode, createdAt])
   @@map("customer_api_request_logs")
 }
 
@@ -730,6 +737,9 @@ model CustomerMessage {
   @@index([recipient])
   @@index([status])
   @@index([createdAt])
+  @@index([customerId, createdAt])
+  @@index([supplierId, createdAt])
+  @@index([status, createdAt])
   @@index([routeId])
   @@map("customer_messages")
 }
@@ -1631,6 +1641,8 @@ model SupplierAttempt {
 
   @@index([messageId])
   @@index([supplierId])
+  @@index([supplierId, createdAt])
+  @@index([status, createdAt])
   @@map("supplier_attempts")
 }
 
