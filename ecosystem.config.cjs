@@ -25,5 +25,16 @@ module.exports = {
         SMPP_HOST: "0.0.0.0",
       },
     },
+    {
+      name: "revox-worker",
+      script: "dist/worker-daemon.js",
+      instances: 1,
+      autorestart: true,
+      watch: false,
+      max_memory_restart: "1G",
+      env: {
+        NODE_ENV: "production",
+      },
+    },
   ],
 };

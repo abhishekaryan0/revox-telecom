@@ -415,10 +415,16 @@ enum CustomerCredentialStatus {
 
 enum MessageStatus {
   ACCEPTED
+  QUEUED
+  PROCESSING
+  ROUTED
+  SUBMITTING
   SUBMITTED
+  SUBMISSION_UNKNOWN
   DELIVERED
   FAILED
   UNDELIVERED
+  EXPIRED
   REJECTED
 }
 
@@ -476,6 +482,7 @@ model Customer {
   dlrPolicy              CustomerDlrPolicy?
   countryDlrPolicies     CustomerCountryDlrPolicy[]
   operatorDlrPolicies    CustomerOperatorDlrPolicy[]
+  bulkCampaigns          BulkCampaign[]
 
   @@index([customerCode])
   @@index([accountStatus])
@@ -725,6 +732,11 @@ model CustomerMessage {
   retrySupplierCost        Decimal       @default(0.0) @map("retry_supplier_cost") @db.Decimal(10, 6)
   mobileCountryId          String?       @map("mobile_country_id")
   mobileNetworkId          String?       @map("mobile_network_id")
+  campaignId               String?       @map("campaign_id")
+  campaign                 BulkCampaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  idempotencyKey           String?       @unique @map("idempotency_key")
+  sourceChannel            String        @default("HTTP") @map("source_channel")
+  nextRetryAt              DateTime?     @map("next_retry_at")
   attempts                 SupplierAttempt[]
   dlrEvents                SmsDlrEvent[]
   retryJobs                DlrRetryJob[]
@@ -740,6 +752,8 @@ model CustomerMessage {
   @@index([customerId, createdAt])
   @@index([supplierId, createdAt])
   @@index([status, createdAt])
+  @@index([campaignId, status])
+  @@index([nextRetryAt])
   @@index([routeId])
   @@map("customer_messages")
 }
@@ -1938,4 +1952,101 @@ model Language {
 
   @@index([active])
   @@map("languages")
+}
+
+// ==========================================
+// BULK CAMPAIGNS, TRANSACTIONAL OUTBOX & BULLMQ WORKER STATE
+// ==========================================
+
+model BulkCampaign {
+  id              String            @id @default(uuid())
+  campaignCode    String            @unique @map("campaign_code")
+  customerId      String            @map("customer_id")
+  customer        Customer          @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  name            String?
+  senderId        String            @map("sender_id")
+  messageTemplate String            @map("message_template")
+  status          String            @default("QUEUED") // QUEUED, PROCESSING, PAUSED, COMPLETED, PARTIAL, FAILED, CANCELLED
+  totalSubmitted  Int               @default(0) @map("total_submitted")
+  acceptedCount   Int               @default(0) @map("accepted_count")
+  rejectedCount   Int               @default(0) @map("rejected_count")
+  queuedCount     Int               @default(0) @map("queued_count")
+  processingCount Int               @default(0) @map("processing_count")
+  submittedCount  Int               @default(0) @map("submitted_count")
+  deliveredCount  Int               @default(0) @map("delivered_count")
+  failedCount     Int               @default(0) @map("failed_count")
+  estimatedCost   Decimal           @default(0.0) @db.Decimal(14, 6) @map("estimated_cost")
+  actualCost      Decimal           @default(0.0) @db.Decimal(14, 6) @map("actual_cost")
+  batchSize       Int               @default(500) @map("batch_size")
+  startedAt       DateTime?         @map("started_at")
+  completedAt     DateTime?         @map("completed_at")
+  pausedAt        DateTime?         @map("paused_at")
+  messages        CustomerMessage[]
+  createdAt       DateTime          @default(now()) @map("created_at")
+  updatedAt       DateTime          @updatedAt @map("updated_at")
+
+  @@index([customerId, createdAt])
+  @@index([status])
+  @@map("bulk_campaigns")
+}
+
+model QueueOutboxEvent {
+  id            String    @id @default(uuid())
+  queueName     String    @map("queue_name")
+  jobName       String    @map("job_name")
+  jobId         String    @unique @map("job_id")
+  aggregateType String    @map("aggregate_type")
+  aggregateId   String    @map("aggregate_id")
+  payload       Json
+  status        String    @default("PENDING") // PENDING, PUBLISHED, FAILED
+  attempts      Int       @default(0)
+  maxAttempts   Int       @default(10) @map("max_attempts")
+  nextAttemptAt DateTime  @default(now()) @map("next_attempt_at")
+  publishedAt   DateTime? @map("published_at")
+  lastError     String?   @map("last_error")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  @@index([status, nextAttemptAt])
+  @@index([queueName, status])
+  @@index([aggregateId])
+  @@map("queue_outbox_events")
+}
+
+model BillingEvent {
+  id                String   @id @default(uuid())
+  idempotencyKey    String   @unique @map("idempotency_key")
+  customerMessageId String   @map("customer_message_id")
+  customerId        String   @map("customer_id")
+  supplierId        String?  @map("supplier_id")
+  eventType         String   @map("event_type") // CHARGE_CUSTOMER, RECORD_SUPPLIER_COST, REFUND_CUSTOMER
+  amount            Decimal  @db.Decimal(12, 6)
+  currency          String   @default("USD")
+  status            String   @default("RECORDED") // RECORDED, REVERSED
+  metadata          Json?
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  @@index([customerMessageId])
+  @@index([customerId, createdAt])
+  @@index([eventType])
+  @@map("billing_events")
+}
+
+model WorkerHeartbeat {
+  id              String   @id @default(uuid())
+  workerName      String   @unique @map("worker_name")
+  queueName       String   @map("queue_name")
+  pid             Int
+  hostname        String
+  concurrency     Int      @default(1)
+  status          String   @default("ONLINE") // ONLINE, DEGRADED, STOPPED
+  processedCount  Int      @default(0) @map("processed_count")
+  failedCount     Int      @default(0) @map("failed_count")
+  avgLatencyMs    Int      @default(0) @map("avg_latency_ms")
+  lastHeartbeatAt DateTime @default(now()) @map("last_heartbeat_at")
+  startedAt       DateTime @default(now()) @map("started_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@index([status, lastHeartbeatAt])
+  @@map("worker_heartbeats")
 }

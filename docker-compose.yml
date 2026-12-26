@@ -12,5 +12,16 @@ services:
     volumes:
       - revox_pgdata:/var/lib/postgresql/data
 
+  redis:
+    image: redis:7-alpine
+    container_name: revox-telecom-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "512mb", "--maxmemory-policy", "noeviction"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - revox_redisdata:/data
+
 volumes:
   revox_pgdata:
+  revox_redisdata:

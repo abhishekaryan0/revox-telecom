@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { prisma } from "../../lib/prisma.js";
+import { getRedisHealth } from "../../lib/redis.js";
 import { sendSuccess } from "../../utils/api-response.js";
 
 const router = Router();
@@ -11,7 +12,19 @@ router.get("/", async (_req, res) => {
   } catch {
     database = "down";
   }
-  sendSuccess(res, { status: "ok", database, uptime: process.uptime() }, "Revox Telecom API is healthy");
+
+  const redis = await getRedisHealth();
+
+  sendSuccess(
+    res,
+    {
+      status: database === "up" ? "ok" : "degraded",
+      database,
+      redis,
+      uptime: process.uptime(),
+    },
+    "Revox Telecom API is healthy"
+  );
 });
 
 export default router;

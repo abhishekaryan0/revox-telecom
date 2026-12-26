@@ -1,8 +1,10 @@
 import crypto from "crypto";
+import smpp from "smpp";
 import { prisma } from "../../lib/prisma.js";
 import { ApiError } from "../../utils/api-error.js";
 import { encryptCredential, decryptCredential, maskSecret } from "../../utils/crypto.js";
 import { getSupplierAdapter } from "./adapters/adapter.factory.js";
+import type { ConnectionTestResult } from "./adapters/supplier.adapter.interface.js";
 import { parseListQuery } from "../../common/pagination/pagination.validation.js";
 import {
   buildPaginationMeta,
@@ -14,6 +16,114 @@ import {
   UpdateSupplierInput,
   ListSuppliersQuery,
 } from "./supplier.schema.js";
+
+function parseHostPort(rawUrl: string | null | undefined, fallbackPort: number): { host: string; port: number } {
+  const raw = (rawUrl || "").trim();
+  if (!raw) return { host: "localhost", port: fallbackPort };
+  try {
+    const parsed = new URL(raw.includes("://") ? raw : `smpp://${raw}`);
+    return {
+      host: parsed.hostname || "localhost",
+      port: parsed.port ? parseInt(parsed.port, 10) : fallbackPort,
+    };
+  } catch {
+    const [h, p] = raw.split(":");
+    return {
+      host: h || "localhost",
+      port: p && !Number.isNaN(Number(p)) ? parseInt(p, 10) : fallbackPort,
+    };
+  }
+}
+
+async function testSmppConnection(
+  host: string,
+  port: number,
+  systemId: string,
+  password: string,
+  timeoutMs = 6000
+): Promise<ConnectionTestResult> {
+  const startTime = Date.now();
+  return new Promise((resolve) => {
+    let settled = false;
+    let session: any = null;
+
+    const finish = (res: {
+      success: boolean;
+      statusCode: number;
+      status: "CONNECTED" | "DISCONNECTED" | "DEGRADED";
+      message: string;
+    }) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try {
+        session?.close();
+      } catch {
+        // ignore
+      }
+      resolve({ ...res, latencyMs: Date.now() - startTime });
+    };
+
+    const timer = setTimeout(() => {
+      finish({
+        success: false,
+        statusCode: 504,
+        status: "DISCONNECTED",
+        message: `SMPP connection timed out after ${timeoutMs}ms (${host}:${port}).`,
+      });
+    }, timeoutMs);
+
+    try {
+      session = smpp.connect({ url: `smpp://${host}:${port}` }, () => {
+        session.bind_transceiver(
+          {
+            system_id: systemId,
+            password,
+            interface_version: 0x34,
+          },
+          (pdu: any) => {
+            if (pdu.command_status === 0) {
+              try {
+                session.unbind(() => {});
+              } catch {
+                // ignore
+              }
+              finish({
+                success: true,
+                statusCode: 200,
+                status: "CONNECTED",
+                message: `SMPP v3.4 bind_transceiver succeeded (${host}:${port}, system_id=${systemId}).`,
+              });
+            } else {
+              finish({
+                success: false,
+                statusCode: 401,
+                status: "DEGRADED",
+                message: `SMPP bind rejected with command_status=0x${Number(pdu.command_status).toString(16)} (${host}:${port}).`,
+              });
+            }
+          }
+        );
+      });
+
+      session.on("error", (err: any) => {
+        finish({
+          success: false,
+          statusCode: 503,
+          status: "DISCONNECTED",
+          message: `SMPP TCP error (${host}:${port}): ${err?.message || "Connection failed"}`,
+        });
+      });
+    } catch (err: any) {
+      finish({
+        success: false,
+        statusCode: 503,
+        status: "DISCONNECTED",
+        message: `SMPP connect failed (${host}:${port}): ${err?.message || "Unknown error"}`,
+      });
+    }
+  });
+}
 
 function serializeSupplier(supplier: any) {
   const creds = supplier.credentials && supplier.credentials[0];
@@ -581,14 +691,29 @@ export const supplierService = {
     }
 
     const baseUrl = supplier.apiBaseUrl || "http://localhost:20003";
-    const adapter = getSupplierAdapter(supplier.code, supplier.metadata);
+    let result: ConnectionTestResult;
+    if (supplier.protocol === "SMPP") {
+      const conn = supplier.connections[0];
+      const parsed = parseHostPort(supplier.apiBaseUrl, conn?.port || 2775);
+      const host = conn?.host && conn.host !== "localhost" ? conn.host : parsed.host;
+      const port = conn?.port || parsed.port;
+      result = await testSmppConnection(
+        host,
+        port,
+        cred?.username || "",
+        password,
+        supplier.timeoutMs || 6000
+      );
+    } else {
+      const adapter = getSupplierAdapter(supplier.code, supplier.metadata);
 
-    // Perform live connection test against actual documented API
-    const result = await adapter.testConnection(baseUrl, {
-      username: cred?.username || "",
-      password,
-      apiKey,
-    });
+      // Perform live connection test against actual documented API
+      result = await adapter.testConnection(baseUrl, {
+        username: cred?.username || "",
+        password,
+        apiKey,
+      });
+    }
 
     // Update supplier connection status and latency
     await prisma.supplier.update({
