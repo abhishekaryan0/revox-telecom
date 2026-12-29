@@ -3,11 +3,14 @@ import { z } from "zod";
 export const createCustomerSchema = z.object({
   displayName: z.string().trim().min(2, "Customer display name is required").max(100),
   companyName: z.string().trim().max(100).optional(),
-  customerCode: z
-    .string()
-    .trim()
-    .regex(/^[A-Z0-9_-]{3,25}$/, "Customer code must be 3-25 alphanumeric characters, hyphens or underscores")
-    .optional(),
+  customerCode: z.preprocess(
+    (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
+    z
+      .string()
+      .trim()
+      .regex(/^[A-Z0-9_-]{3,25}$/, "Customer code must be 3-25 alphanumeric characters, hyphens or underscores")
+      .optional()
+  ),
   contactPerson: z.string().trim().max(100).optional(),
   email: z.string().trim().email("Invalid email format").optional().or(z.literal("")),
   phone: z.string().trim().max(30).optional().or(z.literal("")),
