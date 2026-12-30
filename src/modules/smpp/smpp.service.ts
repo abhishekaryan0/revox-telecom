@@ -1589,11 +1589,15 @@ export const smppService = {
 
     const smppStat = statMap[params.status] || "UNKNOWN";
     const errCode = params.errorCode || "000";
-    const textSnippet = msg.content.slice(0, 20).replace(/[\r\n]/g, " ");
+    // SMPP deliver_sm receipt must stay pure ASCII <= 255 bytes; non-ASCII triggers 2-byte UCS-2 in node-smpp and overflows sm_length (255).
+    const textSnippet = msg.content
+      .replace(/[\r\n]/g, " ")
+      .replace(/[^\x20-\x7E]/g, "")
+      .slice(0, 20);
 
     const receipt = `id:${params.messageId} sub:001 dlvrd:001 submit date:${formatSmppDate(
       subDate
-    )} done date:${formatSmppDate(now)} stat:${smppStat} err:${errCode} text:${textSnippet}`;
+    )} done date:${formatSmppDate(now)} stat:${smppStat} err:${errCode} text:${textSnippet}`.slice(0, 254);
 
     const activeSession = smppSessionManager.findDlrSession(msg.customerId);
     if (!activeSession) {
