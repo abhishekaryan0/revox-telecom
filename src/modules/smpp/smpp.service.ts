@@ -1376,6 +1376,7 @@ export const smppService = {
       const apiBaseUrl = selectedSupplier.apiBaseUrl;
       const supplierCode = selectedSupplier.code;
       const supplierMetadata = selectedSupplier.metadata;
+      const supplierProtocol = selectedSupplier.protocol;
       const supplierId = selectedSupplier.id;
       const supplierName = selectedSupplier.name;
       const cred = selectedSupplier.credentials[0];
@@ -1406,7 +1407,7 @@ export const smppService = {
         apiKey,
         password,
       };
-      const adapter = getSupplierAdapter(supplierCode, supplierMetadata);
+      const adapter = getSupplierAdapter(supplierCode, supplierMetadata, supplierProtocol);
 
       (async () => {
         const dispatchStart = Date.now();

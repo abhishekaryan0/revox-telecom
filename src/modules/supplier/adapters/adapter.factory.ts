@@ -2,14 +2,25 @@ import { ISupplierAdapter } from "./supplier.adapter.interface.js";
 import { EjoinEimsAdapter } from "./ejoin-eims.adapter.js";
 import { BulkSmsBdAdapter } from "./bulksmsbd.adapter.js";
 import { GenericHttpAdapter } from "./generic-http.adapter.js";
+import { SmppSupplierAdapter } from "./smpp-supplier.adapter.js";
 
 const ejoinAdapter = new EjoinEimsAdapter();
 const bulkSmsBdAdapter = new BulkSmsBdAdapter();
 const genericAdapter = new GenericHttpAdapter();
+const smppAdapter = new SmppSupplierAdapter();
 
-export function getSupplierAdapter(supplierCodeOrType?: string | null, metadata?: any): ISupplierAdapter {
+export function getSupplierAdapter(
+  supplierCodeOrType?: string | null,
+  metadata?: any,
+  protocol?: string | null
+): ISupplierAdapter {
   const code = (supplierCodeOrType || "").toLowerCase();
   const adapterType = metadata?.adapterType ? String(metadata.adapterType).toLowerCase() : "";
+  const proto = String(protocol || "").toUpperCase();
+
+  if (proto === "SMPP" || adapterType === "smpp") {
+    return smppAdapter;
+  }
 
   if (code.includes("ejoin") || code.includes("eims") || adapterType === "ejoin-eims") {
     return ejoinAdapter;

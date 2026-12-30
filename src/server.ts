@@ -5,6 +5,7 @@ import { logger } from "./utils/logger.js";
 import { startDlrRetryWorker, stopDlrRetryWorker } from "./modules/dlr-retry/dlr-retry.worker.js";
 import { closeAllQueues } from "./queues/queue.registry.js";
 import { closeRedisConnections } from "./lib/redis.js";
+import { closeAllSmppSupplierSessions } from "./modules/supplier/adapters/smpp-supplier.adapter.js";
 
 const server = app.listen(env.PORT, () => {
   logger.info("Server", `Revox Telecom API running on port ${env.PORT} [${env.NODE_ENV}]`);
@@ -14,6 +15,7 @@ const server = app.listen(env.PORT, () => {
 const shutdown = async (signal: string) => {
   logger.info("Server", `${signal} received, shutting down`);
   await stopDlrRetryWorker();
+  await closeAllSmppSupplierSessions();
   await closeAllQueues();
   await closeRedisConnections();
   server.close(async () => {

@@ -3,6 +3,7 @@ import { prisma } from "./lib/prisma.js";
 import { logger } from "./utils/logger.js";
 import { startBullMqWorkers, stopBullMqWorkers } from "./queues/sms-workers.js";
 import { startDlrRetryWorker, stopDlrRetryWorker } from "./modules/dlr-retry/dlr-retry.worker.js";
+import { closeAllSmppSupplierSessions } from "./modules/supplier/adapters/smpp-supplier.adapter.js";
 
 async function bootstrap() {
   logger.info("WorkerDaemon", `Starting RevoxTelecom BullMQ Worker Daemon [${env.NODE_ENV}]`);
@@ -23,6 +24,7 @@ async function bootstrap() {
 const shutdown = async (signal: string) => {
   logger.info("WorkerDaemon", `${signal} received, shutting down gracefully`);
   await stopDlrRetryWorker();
+  await closeAllSmppSupplierSessions();
   await stopBullMqWorkers();
   await prisma.$disconnect();
   process.exit(0);

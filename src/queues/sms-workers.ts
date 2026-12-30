@@ -317,7 +317,7 @@ async function handleSupplierSubmission(job: Job<SupplierSubmissionJobPayload>) 
   let statusCode = 200;
 
   if (supplier.apiBaseUrl) {
-    const adapter = getSupplierAdapter(supplier.code, supplier.metadata);
+    const adapter = getSupplierAdapter(supplier.code, supplier.metadata, supplier.protocol);
     try {
       const dispatchRes = await adapter.sendSms(
         supplier.apiBaseUrl,

@@ -193,7 +193,7 @@ export const smsService = {
     }
 
     if (selectedSupplier && selectedSupplier.apiBaseUrl) {
-      const adapter = getSupplierAdapter(selectedSupplier.code, selectedSupplier.metadata);
+      const adapter = getSupplierAdapter(selectedSupplier.code, selectedSupplier.metadata, selectedSupplier.protocol);
       const cred = selectedSupplier.credentials[0];
 
       let apiKey: string | undefined = undefined;

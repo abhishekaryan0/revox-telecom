@@ -3,6 +3,7 @@ import { env } from "./config/env.js";
 import { logger } from "./utils/logger.js";
 import { attachSessionHandlers } from "./modules/smpp/smpp-pdu.handler.js";
 import { smppSessionManager } from "./modules/smpp/smpp-session.manager.js";
+import { closeAllSmppSupplierSessions } from "./modules/supplier/adapters/smpp-supplier.adapter.js";
 
 const port = env.SMPP_PORT || 2775;
 const host = env.SMPP_HOST || "0.0.0.0";
@@ -31,6 +32,7 @@ const handleShutdown = async (signal: string) => {
 
   try {
     await smppSessionManager.closeAllSessions(`DAEMON_${signal}`);
+    await closeAllSmppSupplierSessions();
     logger.info("SMPP", "All active sessions unbound and closed");
   } catch (err: any) {
     logger.error("SMPP", "Error closing sessions", { error: err.message });
