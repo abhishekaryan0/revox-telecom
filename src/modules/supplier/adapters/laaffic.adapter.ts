@@ -38,7 +38,7 @@ export class LaafficAdapter implements ISupplierAdapter {
     credentials: { username?: string; password?: string; apiKey?: string }
   ): Promise<ConnectionTestResult> {
     const startTime = Date.now();
-    const apiKey = credentials.apiKey || "";
+    const apiKey = credentials.apiKey || credentials.username || "";
     const apiSecret = credentials.password || "";
 
     if (!apiKey || !apiSecret) {
@@ -102,7 +102,7 @@ export class LaafficAdapter implements ISupplierAdapter {
     baseUrl: string,
     credentials: { username?: string; password?: string; apiKey?: string }
   ): Promise<SupplierBalanceResult> {
-    const apiKey = credentials.apiKey || "";
+    const apiKey = credentials.apiKey || credentials.username || "";
     const apiSecret = credentials.password || "";
 
     if (!apiKey || !apiSecret) {
@@ -154,7 +154,7 @@ export class LaafficAdapter implements ISupplierAdapter {
     credentials: { username?: string; password?: string; apiKey?: string },
     payload: SendSmsPayload
   ): Promise<SendSmsResult> {
-    const apiKey = credentials.apiKey || "";
+    const apiKey = credentials.apiKey || credentials.username || "";
     const apiSecret = credentials.password || "";
 
     if (!apiKey || !apiSecret) {
@@ -178,7 +178,7 @@ export class LaafficAdapter implements ISupplierAdapter {
         trackClicks: 0,
       };
 
-      if (credentials.username && credentials.username !== apiKey) {
+      if (credentials.apiKey && credentials.username && credentials.username !== apiKey) {
         body.appId = credentials.username;
       }
       if (payload.senderId) {
