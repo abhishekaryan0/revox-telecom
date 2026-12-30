@@ -713,12 +713,13 @@ export const dlrRetryEngine = {
   /**
    * Deliver pending customer DLR notifications via SMPP deliver_sm or HTTP webhook with bounded retries.
    */
-  async processNotificationOutbox(batchSize = 20) {
+  async processNotificationOutbox(batchSize = 20, options?: { protocol?: "SMPP" | "HTTP" }) {
     const now = new Date();
     const pending = await prisma.dlrNotificationOutbox.findMany({
       where: {
         notificationStatus: "PENDING",
         nextRetryAt: { lte: now },
+        ...(options?.protocol ? { protocol: options.protocol } : {}),
       },
       orderBy: { nextRetryAt: "asc" },
       take: batchSize,

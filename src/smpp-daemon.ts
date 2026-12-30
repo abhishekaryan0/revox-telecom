@@ -4,6 +4,7 @@ import { logger } from "./utils/logger.js";
 import { attachSessionHandlers } from "./modules/smpp/smpp-pdu.handler.js";
 import { smppSessionManager } from "./modules/smpp/smpp-session.manager.js";
 import { closeAllSmppSupplierSessions } from "./modules/supplier/adapters/smpp-supplier.adapter.js";
+import { dlrRetryEngine } from "./modules/dlr-retry/dlr-retry.engine.js";
 
 const port = env.SMPP_PORT || 2775;
 const host = env.SMPP_HOST || "0.0.0.0";
@@ -16,9 +17,27 @@ const server = smpp.createServer((session) => {
   attachSessionHandlers(session);
 });
 
+let smppDlrTimer: NodeJS.Timeout | null = null;
+let isSmppDlrTickRunning = false;
+
 server.listen(port, host, () => {
   smppSessionManager.setListening(true);
   logger.info("SMPP", `RevoxTelecom SMPP v3.4 server listening on ${host}:${port}`);
+
+  // Process SMPP DLR outbox inside revox-smpp where active customer SMPP sessions live
+  smppDlrTimer = setInterval(() => {
+    if (isSmppDlrTickRunning) return;
+    isSmppDlrTickRunning = true;
+    dlrRetryEngine
+      .processNotificationOutbox(25, { protocol: "SMPP" })
+      .catch((err: any) => {
+        logger.error("SMPP", "SMPP DLR outbox tick error", { error: err?.message || String(err) });
+      })
+      .finally(() => {
+        isSmppDlrTickRunning = false;
+      });
+  }, 2000);
+  smppDlrTimer.unref();
 });
 
 server.on("error", (err: Error) => {
@@ -29,6 +48,10 @@ server.on("error", (err: Error) => {
 const handleShutdown = async (signal: string) => {
   logger.info("SMPP", `Received ${signal}. Initiating graceful shutdown`);
   smppSessionManager.setListening(false);
+  if (smppDlrTimer) {
+    clearInterval(smppDlrTimer);
+    smppDlrTimer = null;
+  }
 
   try {
     await smppSessionManager.closeAllSessions(`DAEMON_${signal}`);

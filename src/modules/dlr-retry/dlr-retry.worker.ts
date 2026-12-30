@@ -12,7 +12,7 @@ export function startDlrRetryWorker(intervalMs = 5000) {
     isTickRunning = true;
     try {
       await dlrRetryEngine.processPendingRetryJobs("revox-retry-worker", 10);
-      await dlrRetryEngine.processNotificationOutbox(20);
+      await dlrRetryEngine.processNotificationOutbox(20, { protocol: "HTTP" });
     } catch (err: any) {
       logger.error("DlrRetryWorker", "Tick error", { error: err?.message || String(err) });
     } finally {

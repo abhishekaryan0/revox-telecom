@@ -1482,11 +1482,35 @@ export const smppService = {
               }
             }
           } else {
-            await prisma.customerMessage.update({
+            logger.warn("SMPP", `Upstream dispatch rejected (${supplierName})`, {
+              messageId,
+              statusCode: dispatchRes?.statusCode,
+              error: dispatchRes?.errorMessage,
+            });
+            const failedMsg = await prisma.customerMessage.update({
               where: { messageId },
               data: {
                 status: "FAILED",
                 supplierStatus: "REJECTED_BY_CARRIER",
+              },
+            });
+            await prisma.supplierAttempt.create({
+              data: {
+                messageId: failedMsg.id,
+                supplierId: supplierId,
+                routeId: routeSim.selectedRule?.id || null,
+                routeGroupId: routeSim.selectedRouteGroup?.id || null,
+                attemptNumber: 1,
+                requestPayload: JSON.stringify({ to: cleanTo, sender: supplierFacingSender, segments: smsCount }),
+                responsePayload: dispatchRes?.rawResponse ? JSON.stringify(dispatchRes.rawResponse) : undefined,
+                statusCode: dispatchRes?.statusCode || 502,
+                status: "FAILED",
+                submissionStatus: "REJECTED",
+                deliveryStatus: "REJECTED",
+                rawProviderStatus: "REJECTED_BY_CARRIER",
+                latencyMs: dispatchLatencyMs,
+                cost: 0,
+                errorMessage: dispatchRes?.errorMessage || "Rejected by upstream carrier",
               },
             });
             if (retryPolicy.enrolled) {

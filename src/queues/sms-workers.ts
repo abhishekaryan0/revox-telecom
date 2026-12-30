@@ -674,7 +674,7 @@ export async function startBullMqWorkers(): Promise<{ started: boolean; reason?:
   registerWorker("supplier-submission-worker", QUEUE_NAMES.SUPPLIER_SUBMISSION, 20, handleSupplierSubmission);
   registerWorker("dlr-ingestion-worker", QUEUE_NAMES.DLR_INGESTION, 20, handleDlrIngestion);
   registerWorker("customer-dlr-notify-worker", QUEUE_NAMES.CUSTOMER_DLR_NOTIFICATION, 10, async () => {
-    await dlrRetryEngine.processNotificationOutbox(25);
+    await dlrRetryEngine.processNotificationOutbox(25, { protocol: "HTTP" });
     return { ok: true };
   });
   registerWorker("sms-retry-worker", QUEUE_NAMES.SMS_RETRY, 10, handleSmsRetry);
