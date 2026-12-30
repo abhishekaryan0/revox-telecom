@@ -321,7 +321,7 @@ async function handleSupplierSubmission(job: Job<SupplierSubmissionJobPayload>) 
     try {
       const dispatchRes = await adapter.sendSms(
         supplier.apiBaseUrl,
-        { username: cred?.username || undefined, apiKey, password },
+        { username: cred?.username || undefined, apiKey, password, metadata: supplier.metadata },
         { to: data.recipient, content: data.content, senderId: data.senderId }
       );
       success = dispatchRes.success;

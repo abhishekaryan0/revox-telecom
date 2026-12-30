@@ -151,7 +151,7 @@ export class LaafficAdapter implements ISupplierAdapter {
 
   async sendSms(
     baseUrl: string,
-    credentials: { username?: string; password?: string; apiKey?: string },
+    credentials: { username?: string; password?: string; apiKey?: string; metadata?: any },
     payload: SendSmsPayload
   ): Promise<SendSmsResult> {
     const apiKey = credentials.apiKey || credentials.username || "";
@@ -172,14 +172,20 @@ export class LaafficAdapter implements ISupplierAdapter {
         .filter(Boolean)
         .join(",");
 
+      const appId =
+        credentials.metadata?.appId ||
+        (credentials.apiKey && credentials.username && credentials.username !== apiKey
+          ? credentials.username
+          : "");
+
       const body: Record<string, any> = {
         numbers,
         content: payload.content,
         trackClicks: 0,
       };
 
-      if (credentials.apiKey && credentials.username && credentials.username !== apiKey) {
-        body.appId = credentials.username;
+      if (appId) {
+        body.appId = String(appId).trim();
       }
       if (payload.senderId) {
         body.senderId = payload.senderId;

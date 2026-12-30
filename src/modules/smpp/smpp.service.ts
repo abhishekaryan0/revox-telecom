@@ -1406,6 +1406,7 @@ export const smppService = {
         username: cred?.username || undefined,
         apiKey,
         password,
+        metadata: supplierMetadata,
       };
       const adapter = getSupplierAdapter(supplierCode, supplierMetadata, supplierProtocol);
 

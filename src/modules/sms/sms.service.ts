@@ -222,6 +222,7 @@ export const smsService = {
         username: cred?.username || undefined,
         apiKey,
         password,
+        metadata: selectedSupplier.metadata,
       };
 
       const dispatchStart = Date.now();

@@ -576,7 +576,7 @@ export const dlrRetryEngine = {
     try {
       dispatchRes = await adapter.sendSms(
         nextSupplier.apiBaseUrl!,
-        { username: cred?.username || undefined, apiKey, password },
+        { username: cred?.username || undefined, apiKey, password, metadata: nextSupplier.metadata },
         { to: msg.recipient, content: msg.content, senderId: senderFacing }
       );
     } catch (err: any) {

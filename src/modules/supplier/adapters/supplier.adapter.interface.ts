@@ -44,8 +44,8 @@ export interface DlrReportItem {
 }
 
 export interface ISupplierAdapter {
-  testConnection(baseUrl: string, credentials: { username?: string; password?: string; apiKey?: string }): Promise<ConnectionTestResult>;
-  getBalance(baseUrl: string, credentials: { username?: string; password?: string; apiKey?: string }): Promise<SupplierBalanceResult>;
-  sendSms(baseUrl: string, credentials: { username?: string; password?: string; apiKey?: string }, payload: SendSmsPayload): Promise<SendSmsResult>;
-  getReports?(baseUrl: string, credentials: { username?: string; password?: string; apiKey?: string }, queryIds: string[]): Promise<DlrReportItem[]>;
+  testConnection(baseUrl: string, credentials: { username?: string; password?: string; apiKey?: string; metadata?: any }): Promise<ConnectionTestResult>;
+  getBalance(baseUrl: string, credentials: { username?: string; password?: string; apiKey?: string; metadata?: any }): Promise<SupplierBalanceResult>;
+  sendSms(baseUrl: string, credentials: { username?: string; password?: string; apiKey?: string; metadata?: any }, payload: SendSmsPayload): Promise<SendSmsResult>;
+  getReports?(baseUrl: string, credentials: { username?: string; password?: string; apiKey?: string; metadata?: any }, queryIds: string[]): Promise<DlrReportItem[]>;
 }
