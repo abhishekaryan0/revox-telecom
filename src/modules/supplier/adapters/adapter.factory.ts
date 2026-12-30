@@ -3,11 +3,13 @@ import { EjoinEimsAdapter } from "./ejoin-eims.adapter.js";
 import { BulkSmsBdAdapter } from "./bulksmsbd.adapter.js";
 import { GenericHttpAdapter } from "./generic-http.adapter.js";
 import { SmppSupplierAdapter } from "./smpp-supplier.adapter.js";
+import { LaafficAdapter } from "./laaffic.adapter.js";
 
 const ejoinAdapter = new EjoinEimsAdapter();
 const bulkSmsBdAdapter = new BulkSmsBdAdapter();
 const genericAdapter = new GenericHttpAdapter();
 const smppAdapter = new SmppSupplierAdapter();
+const laafficAdapter = new LaafficAdapter();
 
 export function getSupplierAdapter(
   supplierCodeOrType?: string | null,
@@ -28,6 +30,10 @@ export function getSupplierAdapter(
 
   if (code.includes("bulksms") || code.includes("bd") || adapterType === "bulksmsbd") {
     return bulkSmsBdAdapter;
+  }
+
+  if (code.includes("laaffic") || adapterType === "laaffic") {
+    return laafficAdapter;
   }
 
   return genericAdapter;
